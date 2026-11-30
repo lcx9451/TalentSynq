@@ -1,5 +1,8 @@
 <template>
-  <el-card v-loading="loading">
+<div class="page">
+  <div class="page-header"><div><div class="ph-title">职位管理</div><div class="ph-desc">发布职位并配置硬性筛选条件</div></div></div>
+<el-card v-loading="loading">
+
     <div class="toolbar"><el-button type="primary" @click="openEdit()">发布新职位</el-button></div>
     <el-empty v-if="!rows.length && !loading" description="还没有发布职位" />
     <el-table v-else :data="rows">
@@ -51,6 +54,7 @@
         <el-button type="primary" @click="save">保存</el-button></template>
     </el-dialog>
   </el-card>
+</div>
 </template>
 
 <script setup lang="ts">

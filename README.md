@@ -23,7 +23,7 @@ mvn -B spring-boot:run -pl zhida-server
 cd web
 npm install
 npm run dev
-# 打开 http://localhost:5173
+# 打开 http://localhost:5180（5173 若被其他项目占用时固定使用 5180）
 ```
 
 **测试账号**（密码均为 `123456`）：`candidate` 求职者 / `hr` 招聘者 / `admin` 管理员

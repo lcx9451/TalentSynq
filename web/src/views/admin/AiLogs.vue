@@ -1,5 +1,8 @@
 <template>
-  <el-card v-loading="loading">
+<div class="page">
+  <div class="page-header"><div><div class="ph-title">AI 调用日志</div><div class="ph-desc">每次模型调用的用量与耗时观测</div></div></div>
+<el-card v-loading="loading">
+
     <el-row :gutter="16" class="sums">
       <el-col :span="6"><el-card class="sum"><div class="n">{{ sum.totalCalls ?? '-' }}</div><div class="l">总调用</div></el-card></el-col>
       <el-col :span="6"><el-card class="sum"><div class="n green">{{ sum.successCalls ?? '-' }}</div><div class="l">成功</div></el-card></el-col>
@@ -38,6 +41,7 @@
     <el-pagination style="margin-top:14px;justify-content:flex-end" background layout="total, prev, pager, next"
       :total="total" :page-size="query.pageSize" v-model:current-page="query.pageNum" @current-change="load()" />
   </el-card>
+</div>
 </template>
 
 <script setup lang="ts">

@@ -1,0 +1,117 @@
+/* ============================================================
+   职达·AI 企业级设计系统
+   色彩令牌 / Element Plus 主题覆写 / 共享页面样式
+   ============================================================ */
+:root {
+  /* 品牌色板 */
+  --zhida-primary: #2563eb;
+  --zhida-primary-dark: #1d4ed8;
+  --zhida-primary-soft: #eff4ff;
+  --zhida-success: #16a34a;
+  --zhida-warning: #d97706;
+  --zhida-danger: #dc2626;
+
+  /* 中性色 */
+  --zhida-text: #0f172a;
+  --zhida-text-2: #475569;
+  --zhida-text-3: #94a3b8;
+  --zhida-border: #e6eaf0;
+  --zhida-bg: #f4f6fa;
+  --zhida-card: #ffffff;
+  --zhida-sidebar: #101828;
+  --zhida-sidebar-2: #1b2537;
+
+  /* 形状与阴影 */
+  --zhida-radius: 12px;
+  --zhida-radius-sm: 8px;
+  --zhida-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 2px 8px rgba(16, 24, 40, .06);
+  --zhida-shadow-hover: 0 4px 12px rgba(16, 24, 40, .1);
+
+  /* Element Plus 主色覆写（含全部明度梯度） */
+  --el-color-primary: #2563eb;
+  --el-color-primary-light-3: #5e86ef;
+  --el-color-primary-light-5: #8fabf4;
+  --el-color-primary-light-7: #c3d3f9;
+  --el-color-primary-light-8: #dde6fb;
+  --el-color-primary-light-9: #eff4fe;
+  --el-color-primary-dark-2: #1e4fc4;
+  --el-border-radius-base: 8px;
+  --el-text-color-primary: #0f172a;
+  --el-text-color-regular: #475569;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', -apple-system, sans-serif;
+  background: var(--zhida-bg);
+  color: var(--zhida-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- 卡片 ---------- */
+.el-card {
+  border-radius: var(--zhida-radius);
+  border: 1px solid var(--zhida-border);
+  box-shadow: var(--zhida-shadow) !important;
+  transition: box-shadow .2s ease;
+}
+.el-card__header {
+  border-bottom: 1px solid var(--zhida-border);
+  padding: 14px 20px;
+  font-weight: 600;
+  color: var(--zhida-text);
+}
+
+/* ---------- 表格 ---------- */
+.el-table {
+  --el-table-header-bg-color: #f8fafc;
+  --el-table-header-text-color: #475569;
+  --el-table-row-hover-bg-color: #f6f9ff;
+  border-radius: var(--zhida-radius-sm);
+}
+.el-table th.el-table__cell { font-weight: 600; }
+
+/* ---------- 按钮 / 标签 / 输入 ---------- */
+.el-button { font-weight: 500; }
+.el-button--primary { box-shadow: 0 1px 2px rgba(37, 99, 235, .3); }
+.el-button--primary:hover { box-shadow: 0 2px 8px rgba(37, 99, 235, .4); }
+.el-tag { border-radius: 6px; font-weight: 500; }
+.el-input__wrapper, .el-select__wrapper, .el-textarea__inner { border-radius: 8px; }
+
+/* ---------- 对话框 / 抽屉 / 消息 ---------- */
+.el-dialog { border-radius: 14px; }
+.el-dialog__header { border-bottom: 1px solid var(--zhida-border); margin-right: 0 !important; padding-bottom: 14px; }
+.el-dialog__footer { border-top: 1px solid var(--zhida-border); padding-top: 14px; }
+.el-drawer__header { border-bottom: 1px solid var(--zhida-border); margin-bottom: 12px; padding-bottom: 12px; color: var(--zhida-text); }
+
+/* ---------- 页面脚手架 ---------- */
+.page { animation: pageIn .25s ease; }
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.page-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+.ph-title { font-size: 20px; font-weight: 700; letter-spacing: -.2px; }
+.ph-desc { color: var(--zhida-text-3); font-size: 13px; margin-top: 4px; }
+.ph-actions { display: flex; gap: 10px; align-items: center; }
+
+/* ---------- 指标卡 ---------- */
+.stat-card { display: flex; align-items: center; gap: 14px; padding: 4px 2px; }
+.stat-icon {
+  width: 46px; height: 46px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; flex-shrink: 0;
+}
+.stat-num { font-size: 26px; font-weight: 700; letter-spacing: -.5px; line-height: 1.1; }
+.stat-label { color: var(--zhida-text-3); font-size: 13px; margin-top: 2px; }
+
+/* ---------- 工具栏 ---------- */
+.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+
+/* ---------- 滚动条 ---------- */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+::-webkit-scrollbar-track { background: transparent; }

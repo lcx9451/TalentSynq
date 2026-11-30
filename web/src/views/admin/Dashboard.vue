@@ -1,14 +1,24 @@
 <template>
   <div v-loading="loading">
+    <div class="page">
+    <div class="page-header">
+      <div><div class="ph-title">数据大盘</div><div class="ph-desc">平台运营关键指标总览</div></div>
+    </div>
     <el-row :gutter="16">
-      <el-col :span="6" v-for="card in cards" :key="card.key">
-        <el-card class="stat"><div class="num">{{ overview[card.key] ?? '-' }}</div><div class="label">{{ card.label }}</div></el-card>
+      <el-col :span="6" v-for="card in cards" :key="card.key" style="margin-bottom:16px">
+        <el-card shadow="never">
+          <div class="stat-card">
+            <div class="stat-icon" :style="{ background: card.bg, color: card.color }"><el-icon><component :is="card.icon" /></el-icon></div>
+            <div><div class="stat-num">{{ overview[card.key] ?? '-' }}</div><div class="stat-label">{{ card.label }}</div></div>
+          </div>
+        </el-card>
       </el-col>
     </el-row>
-    <el-row :gutter="16" style="margin-top:16px">
+    <el-row :gutter="16">
       <el-col :span="12"><el-card><div ref="trendRef" style="height:340px" /></el-card></el-col>
       <el-col :span="12"><el-card><div ref="pieRef" style="height:340px" /></el-card></el-col>
     </el-row>
+    </div>
   </div>
 </template>
 
@@ -20,14 +30,14 @@ import { statsOverview, statsInterviewTrend, statsApplicationStatus } from '@/ap
 const loading = ref(false)
 const overview = ref<any>({})
 const cards = [
-  { key: 'users', label: '用户总数' },
-  { key: 'candidates', label: '求职者' },
-  { key: 'hrs', label: 'HR' },
-  { key: 'resumes', label: '简历数' },
-  { key: 'positions', label: '在招职位' },
-  { key: 'applications', label: '投递总数' },
-  { key: 'interviews', label: '面试场次' },
-  { key: 'aiCalls', label: 'AI调用次数' }
+  { key: 'users', label: '用户总数', icon: 'User', bg: '#eff6ff', color: '#2563eb' },
+  { key: 'candidates', label: '求职者', icon: 'Avatar', bg: '#f0fdf4', color: '#16a34a' },
+  { key: 'hrs', label: 'HR', icon: 'Suitcase', bg: '#fffbeb', color: '#d97706' },
+  { key: 'resumes', label: '简历数', icon: 'Document', bg: '#fef2f2', color: '#dc2626' },
+  { key: 'positions', label: '在招职位', icon: 'Briefcase', bg: '#f5f3ff', color: '#7c3aed' },
+  { key: 'applications', label: '投递总数', icon: 'Memo', bg: '#ecfeff', color: '#0891b2' },
+  { key: 'interviews', label: '面试场次', icon: 'VideoCamera', bg: '#fff7ed', color: '#ea580c' },
+  { key: 'aiCalls', label: 'AI调用次数', icon: 'MagicStick', bg: '#fdf4ff', color: '#a21caf' }
 ]
 const trendRef = ref<HTMLDivElement>()
 const pieRef = ref<HTMLDivElement>()
@@ -72,7 +82,5 @@ onUnmounted(() => { window.removeEventListener('resize', onResize); trendChart?.
 </script>
 
 <style scoped>
-.stat { text-align: center; }
-.stat .num { font-size: 28px; font-weight: 700; color: #303133; }
-.stat .label { color: #909399; font-size: 13px; margin-top: 4px; }
+/* 使用全局 stat-card / page-header 样式 */
 </style>

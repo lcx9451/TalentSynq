@@ -1,5 +1,8 @@
 <template>
-  <el-card>
+<div class="page">
+  <div class="page-header"><div><div class="ph-title">大模型配置</div><div class="ph-desc">多供应商接入与即时切换</div></div></div>
+<el-card>
+
     <el-alert type="info" :closable="false" style="margin-bottom:14px"
       title="未启用任何配置时，系统运行在 Mock 演示模式（返回预置样例数据）。填入 API Key 并启用后，所有 AI 功能即时切换到真实模型，无需重启。" />
     <div class="toolbar"><el-button type="success" @click="openEdit()">新增配置</el-button></div>
@@ -41,6 +44,7 @@
         <el-button type="primary" @click="save">保存</el-button></template>
     </el-dialog>
   </el-card>
+</div>
 </template>
 
 <script setup lang="ts">

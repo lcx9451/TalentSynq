@@ -1,5 +1,8 @@
 <template>
-  <el-card v-loading="loading">
+<div class="page">
+  <div class="page-header"><div><div class="ph-title">我的投递</div><div class="ph-desc">跟踪每份投递的筛选进展与 AI 评语</div></div></div>
+<el-card v-loading="loading">
+
     <el-empty v-if="!rows.length && !loading" description="还没有投递记录，去职位广场看看吧" />
     <el-table v-else :data="rows">
       <el-table-column prop="positionName" label="职位" min-width="140" />
@@ -35,6 +38,7 @@
       <el-table-column prop="hrRemark" label="HR备注" show-overflow-tooltip />
     </el-table>
   </el-card>
+</div>
 </template>
 
 <script setup lang="ts">

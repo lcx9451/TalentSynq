@@ -1,5 +1,6 @@
 <template>
   <div v-loading="loading">
+    <div class="page-header"><div><div class="ph-title">我的简历</div><div class="ph-desc">管理你的求职简历，支持 AI 优化与一键导出</div></div></div>
     <div class="toolbar">
       <el-button type="primary" @click="createVisible = true">新建简历</el-button>
       <el-upload :show-file-list="false" accept=".pdf,.doc,.docx" :auto-upload="false" :on-change="onFile">

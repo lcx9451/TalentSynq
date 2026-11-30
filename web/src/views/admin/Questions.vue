@@ -1,5 +1,8 @@
 <template>
-  <el-card>
+<div class="page">
+  <div class="page-header"><div><div class="ph-title">题库管理</div><div class="ph-desc">维护各岗位方向的面试题库</div></div></div>
+<el-card>
+
     <div class="toolbar">
       <el-input v-model="query.positionTag" placeholder="岗位方向" style="width:160px" clearable />
       <el-select v-model="query.type" placeholder="题型" style="width:140px" clearable>
@@ -42,6 +45,7 @@
         <el-button type="primary" @click="save">保存</el-button></template>
     </el-dialog>
   </el-card>
+</div>
 </template>
 
 <script setup lang="ts">

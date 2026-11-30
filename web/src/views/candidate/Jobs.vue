@@ -1,5 +1,6 @@
 <template>
   <div v-loading="loading">
+    <div class="page-header"><div><div class="ph-title">职位广场</div><div class="ph-desc">浏览在招职位，一键投递你的专属简历</div></div></div>
     <div class="toolbar">
       <el-input v-model="keyword" placeholder="搜索职位关键词" style="width:260px" clearable @keyup.enter="load(1)" />
       <el-button type="primary" @click="load(1)">搜索</el-button>

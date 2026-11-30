@@ -1,5 +1,8 @@
 <template>
-  <el-card>
+<div class="page">
+  <div class="page-header"><div><div class="ph-title">用户管理</div><div class="ph-desc">平台账号与角色管理</div></div></div>
+<el-card>
+
     <div class="toolbar">
       <el-input v-model="keyword" placeholder="用户名/姓名搜索" style="width:220px" clearable @keyup.enter="load" />
       <el-select v-model="role" placeholder="角色" style="width:130px" clearable>
@@ -44,6 +47,7 @@
         <el-button type="primary" @click="save">保存</el-button></template>
     </el-dialog>
   </el-card>
+</div>
 </template>
 
 <script setup lang="ts">

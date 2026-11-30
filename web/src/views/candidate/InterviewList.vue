@@ -1,5 +1,6 @@
 <template>
   <div v-loading="loading">
+    <div class="page-header"><div><div class="ph-title">AI 模拟面试</div><div class="ph-desc">真实追问式模拟面试与深度评估报告</div></div></div>
     <div class="toolbar"><el-button type="primary" @click="createVisible = true">开始新面试</el-button></div>
     <el-empty v-if="!rows.length && !loading" description="还没有模拟面试记录" />
     <el-table v-else :data="rows">

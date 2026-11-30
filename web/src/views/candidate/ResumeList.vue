@@ -2,22 +2,36 @@
   <div v-loading="loading">
     <div class="page-header"><div><div class="ph-title">我的简历</div><div class="ph-desc">管理你的求职简历，支持 AI 优化与一键导出</div></div></div>
     <div class="toolbar">
-      <el-button type="primary" @click="createVisible = true">新建简历</el-button>
+      <el-button type="primary" @click="createVisible = true"><el-icon><Plus /></el-icon>&nbsp;新建简历</el-button>
       <el-upload :show-file-list="false" accept=".pdf,.doc,.docx" :auto-upload="false" :on-change="onFile">
-        <el-button type="success">上传简历解析（PDF/Word）</el-button>
+        <el-button plain><el-icon><Upload /></el-icon>&nbsp;上传简历解析（PDF/Word）</el-button>
       </el-upload>
     </div>
-    <el-empty v-if="!rows.length && !loading" description="还没有简历，新建或上传一份开始吧" />
+    <div v-if="!rows.length && !loading" class="empty-guide">
+      <el-empty description="还没有简历，两步开启求职之旅">
+        <div class="empty-actions">
+          <el-button type="primary" @click="createVisible = true">手动新建</el-button>
+          <el-upload :show-file-list="false" accept=".pdf,.doc,.docx" :auto-upload="false" :on-change="onFile">
+            <el-button type="primary" plain>上传已有简历（AI 自动解析）</el-button>
+          </el-upload>
+        </div>
+      </el-empty>
+    </div>
     <el-row :gutter="16">
-      <el-col :span="8" v-for="r in rows" :key="r.id">
-        <el-card class="rcard">
-          <h3>{{ r.title }}</h3>
-          <p class="meta">更新于 {{ r.updateTime || '-' }}</p>
-          <div class="ops">
-            <el-button size="small" type="primary" @click="$router.push('/candidate/resumes/' + r.id + '/editor')">编辑</el-button>
-            <el-button size="small" type="warning" @click="$router.push('/candidate/resumes/' + r.id + '/ai')">AI助手</el-button>
-            <el-button size="small" @click="exportPdf(r)">导出PDF</el-button>
-            <el-button size="small" type="danger" @click="remove(r)">删除</el-button>
+      <el-col :span="8" v-for="r in rows" :key="r.id" style="margin-bottom:16px">
+        <el-card class="rcard" shadow="hover">
+          <div class="rhead">
+            <div class="ricon"><el-icon><Document /></el-icon></div>
+            <div class="rmeta">
+              <h3>{{ r.title }}</h3>
+              <p>更新于 {{ r.updateTime || '-' }}</p>
+            </div>
+          </div>
+          <div class="rops">
+            <el-button size="small" type="primary" plain @click="$router.push('/candidate/resumes/' + r.id + '/editor')">编辑</el-button>
+            <el-button size="small" type="primary" plain class="ai-btn" @click="$router.push('/candidate/resumes/' + r.id + '/ai')">AI助手</el-button>
+            <el-button size="small" plain @click="exportPdf(r)">导出PDF</el-button>
+            <el-button size="small" type="danger" link @click="remove(r)">删除</el-button>
           </div>
         </el-card>
       </el-col>
@@ -100,7 +114,17 @@ onMounted(load)
 <style scoped>
 .toolbar { display: flex; gap: 12px; margin-bottom: 16px; }
 .rcard { margin-bottom: 16px; }
-.rcard h3 { margin: 0 0 6px; }
-.meta { color: #999; font-size: 12px; margin: 0 0 12px; }
-.ops { display: flex; flex-wrap: wrap; gap: 6px; }
+.rhead { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.ricon {
+  width: 42px; height: 42px; border-radius: 10px; flex-shrink: 0;
+  background: var(--zhida-primary-soft); color: var(--zhida-primary);
+  display: flex; align-items: center; justify-content: center; font-size: 20px;
+}
+.rmeta h3 { margin: 0 0 3px; font-size: 15px; }
+.rmeta p { color: var(--zhida-text-3); font-size: 12px; margin: 0; }
+.rops { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--zhida-border); padding-top: 12px; }
+.ai-btn { color: #7c3aed; border-color: #ddd6fe; background: #faf5ff; }
+.ai-btn:hover { color: #6d28d9; border-color: #c4b5fd; }
+.empty-guide { background: #fff; border: 1px dashed var(--zhida-border); border-radius: var(--zhida-radius); padding: 30px 0 40px; margin-bottom: 16px; }
+.empty-actions { display: flex; gap: 12px; justify-content: center; }
 </style>

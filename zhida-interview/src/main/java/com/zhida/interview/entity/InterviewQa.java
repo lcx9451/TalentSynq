@@ -30,6 +30,9 @@ public class InterviewQa {
     /** AI 对本回答的点评 */
     private String aiFeedback;
 
+    /** 参考答案要点（题库题回填 / AI追问题生成落库） */
+    private String answerPoints;
+
     /** 答题用时（秒） */
     private Integer durationSec;
 

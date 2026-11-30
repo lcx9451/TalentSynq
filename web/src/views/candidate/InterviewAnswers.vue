@@ -42,6 +42,11 @@
         <div class="qa-block-head"><span class="dot ai-dot"></span>AI 点评</div>
         <p class="qa-text empty">（该题无点评：面试在此题前结束或 AI 调用未完成）</p>
       </div>
+
+      <div class="qa-block ref" v-if="qa.answerPoints">
+        <div class="qa-block-head"><span class="dot ref-dot"></span>标准答案要点</div>
+        <p class="qa-text ref-text">{{ qa.answerPoints }}</p>
+      </div>
     </div>
 
     <div class="foot-actions" v-if="qas.length">
@@ -80,6 +85,7 @@ function exportTxt() {
     lines.push('', '【第 ' + qa.seq + ' 问·' + (qa.questionSource === 'BANK' ? '题库' : 'AI追问') + '】' + qa.question)
     lines.push('【我的回答】' + (qa.answerText || '(未作答)'))
     if (qa.aiFeedback) lines.push('【AI 点评】' + qa.aiFeedback)
+    if (qa.answerPoints) lines.push('【标准答案要点】' + qa.answerPoints)
     if (qa.durationSec != null) lines.push('【用时】' + fmtDur(qa.durationSec))
     lines.push(''.padEnd(40, '-'))
   }
@@ -119,6 +125,9 @@ onMounted(async () => {
 .qa-block { border-radius: 10px; padding: 12px 15px; margin-bottom: 10px; }
 .qa-block.my { background: #f8fafc; border: 1px solid var(--zhida-border); }
 .qa-block.ai { background: #eff6ff; border: 1px solid #dbeafe; }
+.qa-block.ref { background: #f0fdf4; border: 1px solid #bbf7d0; }
+.ref-dot { background: #16a34a; }
+.ref-text { color: #166534; }
 .qa-block.ai.none { background: var(--zhida-bg); }
 .qa-block-head { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--zhida-text-2); margin-bottom: 6px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; }

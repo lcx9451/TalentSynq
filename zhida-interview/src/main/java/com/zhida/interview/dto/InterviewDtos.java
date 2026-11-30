@@ -90,6 +90,6 @@ public final class InterviewDtos {
 
     /** 会话详情 QA 行。 */
     public record QaVO(Integer seq, String question, String questionSource, String answerText,
-                       String aiFeedback, Integer durationSec) {
+                       String aiFeedback, Integer durationSec, String answerPoints) {
     }
 }

@@ -64,7 +64,7 @@ public class InterviewService {
             1. 一次只提出一个问题，问题要贴合候选人的回答自然追问或递进；
             2. 语气专业、简短，不要客套寒暄，不要重复提问；
             3. 严格只输出一个 JSON 对象，不要输出任何其他文字或代码块围栏，格式：
-               {"feedback": "对候选人上一轮回答的简短点评（首次开题可为空字符串）", "nextQuestion": "下一道面试题", "shouldContinue": true 或 false}
+               {"feedback": "对候选人上一轮回答的简短点评（首次开题可为空字符串）", "nextQuestion": "下一道面试题", "referencePoints": "nextQuestion 这道题的参考答案要点（100字内，分号分隔关键点）", "shouldContinue": true 或 false}
             """;
 
     private final InterviewSessionMapper sessionMapper;
@@ -159,7 +159,8 @@ public class InterviewService {
                         .eq(InterviewQa::getSessionId, id)
                         .orderByAsc(InterviewQa::getSeq)).stream()
                 .map(q -> new QaVO(q.getSeq(), q.getQuestion(), q.getQuestionSource(),
-                        q.getAnswerText(), q.getAiFeedback(), q.getDurationSec()))
+                        q.getAnswerText(), q.getAiFeedback(), q.getDurationSec(),
+                        resolveAnswerPoints(q)))
                 .toList();
         InterviewReport report = reportMapper.selectOne(Wrappers.<InterviewReport>lambdaQuery()
                 .eq(InterviewReport::getSessionId, id));
@@ -212,6 +213,7 @@ public class InterviewService {
             qa.setSeq(nextSeq);
             qa.setQuestion(next.nextQuestion());
             qa.setQuestionSource("LLM");
+            qa.setAnswerPoints(next.referencePoints());
             qaMapper.insert(qa);
             return AnswerResp.next(feedback, new NextQuestion(nextSeq, next.nextQuestion(), "LLM"));
         }
@@ -329,6 +331,20 @@ public class InterviewService {
     }
 
     /** 调 LLM 生成下一题（INTERVIEW_NEXT，jsonMode），返回解析后的结构。 */
+    /** 参考答案解析：优先用已落库的（AI追问生成时写入），题库题按题目文本回查 answer_points。 */
+    private String resolveAnswerPoints(InterviewQa qa) {
+        if (StringUtils.hasText(qa.getAnswerPoints())) {
+            return qa.getAnswerPoints();
+        }
+        if (!"BANK".equals(qa.getQuestionSource())) {
+            return null;
+        }
+        InterviewQuestion banked = questionMapper.selectOne(Wrappers.<InterviewQuestion>lambdaQuery()
+                .eq(InterviewQuestion::getContent, qa.getQuestion())
+                .last("LIMIT 1"));
+        return banked == null ? null : banked.getAnswerPoints();
+    }
+
     private LlmNext llmNextQuestion(InterviewSession session, List<InterviewQa> history,
                                     InterviewQa lastAnswered, String extraInstruction) {
         List<ChatMessage> messages = new ArrayList<>();
@@ -352,9 +368,10 @@ public class InterviewService {
     private LlmNext parseLlmNext(String raw) {
         JsonNode root = LlmJsonUtil.extractJson(raw);
         String feedback = root.path("feedback").asText("");
+        String refPoints = root.path("referencePoints").asText("");
         String question = root.path("nextQuestion").asText("");
         boolean shouldContinue = !root.has("shouldContinue") || root.path("shouldContinue").asBoolean(true);
-        return new LlmNext(feedback, question, shouldContinue);
+        return new LlmNext(feedback, question, refPoints, shouldContinue);
     }
 
     private String extension(String filename) {
@@ -365,6 +382,6 @@ public class InterviewService {
     }
 
     /** LLM 追问解析结果。 */
-    private record LlmNext(String feedback, String nextQuestion, boolean shouldContinue) {
+    private record LlmNext(String feedback, String nextQuestion, String referencePoints, boolean shouldContinue) {
     }
 }

@@ -17,6 +17,7 @@ import com.zhida.framework.task.TaskService;
 import com.zhida.interview.dto.InterviewDtos;
 import com.zhida.interview.dto.InterviewDtos.AnswerReq;
 import com.zhida.interview.dto.InterviewDtos.AnswerResp;
+import com.zhida.framework.config.mapper.SysConfigMapper;
 import com.zhida.interview.dto.InterviewDtos.CreateSessionReq;
 import com.zhida.interview.dto.InterviewDtos.CreateSessionResp;
 import com.zhida.interview.dto.InterviewDtos.NextQuestion;
@@ -68,6 +69,7 @@ public class InterviewService {
             """;
 
     private final InterviewSessionMapper sessionMapper;
+    private final SysConfigMapper configMapper;
     private final InterviewQaMapper qaMapper;
     private final InterviewQuestionMapper questionMapper;
     private final InterviewReportMapper reportMapper;
@@ -105,7 +107,7 @@ public class InterviewService {
         session.setPositionId(positionId);
         session.setDirection(direction);
         session.setStatus(STATUS_ONGOING);
-        session.setMaxRounds(5);
+        session.setMaxRounds(readIntConfig("interview.max_rounds", 5, 1, 10));
         sessionMapper.insert(session);
 
         NextQuestion first = firstQuestion(session, direction);
@@ -231,6 +233,10 @@ public class InterviewService {
         if (!STATUS_ONGOING.equals(session.getStatus())) {
             throw new BizException("会话已结束");
         }
+        boolean videoAllowed = readIntConfig("interview.allow_video", 1, 0, 1) == 1;
+        if (!videoAllowed) {
+            file = null; // 管理端关闭录像：忽略上传文件
+        }
         if (file != null && !file.isEmpty()) {
             String ext = extension(file.getOriginalFilename());
             if (!VIDEO_EXTS.contains(ext)) {
@@ -331,6 +337,19 @@ public class InterviewService {
     }
 
     /** 调 LLM 生成下一题（INTERVIEW_NEXT，jsonMode），返回解析后的结构。 */
+    /** 读整型系统配置（限幅），默认值兜底。 */
+    private int readIntConfig(String key, int defaultValue, int min, int max) {
+        try {
+            var cfg = configMapper.selectById(key);
+            if (cfg != null && cfg.getConfigValue() != null) {
+                int v = Integer.parseInt(cfg.getConfigValue().trim());
+                return Math.max(min, Math.min(max, v));
+            }
+        } catch (Exception ignored) {
+        }
+        return defaultValue;
+    }
+
     /** 参考答案解析：优先用已落库的（AI追问生成时写入），题库题按题目文本回查 answer_points。 */
     private String resolveAnswerPoints(InterviewQa qa) {
         if (StringUtils.hasText(qa.getAnswerPoints())) {

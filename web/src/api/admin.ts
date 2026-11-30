@@ -24,3 +24,7 @@ export const statsApplicationStatus = () => http.get('/admin/stats/application-s
 // AI 调用日志
 export const listAiLogs = (params: any) => http.get('/admin/ai-logs', { params })
 export const aiLogSummary = () => http.get('/admin/ai-logs/summary')
+
+// 系统设置
+export const listSettings = () => http.get('/admin/settings')
+export const saveSettings = (data: Record<string, string>) => http.put('/admin/settings', data)

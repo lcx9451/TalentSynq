@@ -19,6 +19,7 @@ import Users from '@/views/admin/Users.vue'
 import Questions from '@/views/admin/Questions.vue'
 import LlmConfig from '@/views/admin/LlmConfig.vue'
 import AiLogs from '@/views/admin/AiLogs.vue'
+import Settings from '@/views/admin/Settings.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -45,7 +46,8 @@ const router = createRouter({
         { path: 'admin/users', component: Users, meta: { role: 'ADMIN', title: '用户管理' } },
         { path: 'admin/questions', component: Questions, meta: { role: 'ADMIN', title: '题库管理' } },
         { path: 'admin/llm', component: LlmConfig, meta: { role: 'ADMIN', title: '大模型配置' } },
-        { path: 'admin/ai-logs', component: AiLogs, meta: { role: 'ADMIN', title: 'AI调用日志' } }
+        { path: 'admin/ai-logs', component: AiLogs, meta: { role: 'ADMIN', title: 'AI调用日志' } },
+        { path: 'admin/settings', component: Settings, meta: { role: 'ADMIN', title: '系统设置' } }
       ]
     },
     { path: '/:pathMatch(.*)*', redirect: '/' }

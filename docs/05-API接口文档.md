@@ -99,6 +99,7 @@ baseInfo JSON：{name, phone, email, intendedPosition}；item content 结构见 
 | POST | /api/admin/llm-configs/{id}/test | 连通性测试，返回消息字符串 |
 | GET | /api/admin/stats/overview | 总览指标对象 |
 | GET | /api/admin/ai-logs | AI 调用日志分页（pageNum/pageSize/scene/provider 过滤），apiKey 脱敏 |
+| GET / PUT | /api/admin/settings | 系统设置键值读写（ai.quota.* 每日配额 / interview.max_rounds / interview.allow_video），保存即时生效 |
 | GET | /api/admin/ai-logs/summary | 汇总：totalCalls/successCalls/tokensIn/tokensOut/avgCostMs |
 | GET | /api/admin/stats/interview-trend | 近7日面试趋势 [{day, cnt}] |
 | GET | /api/admin/stats/application-status | 投递状态分布 [{status, cnt}] |

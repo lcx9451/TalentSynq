@@ -50,6 +50,16 @@ services:
     volumes:
       - minio-data:/data
 
+  seaweedfs:
+    image: chrislusf/seaweedfs:3.80
+    container_name: zhida-seaweedfs
+    command: server -s3 -volume.max=0 -master.volumeSizeLimitMB=102400
+    ports:
+      - "8333:8333"
+      - "9333:9333"
+    volumes:
+      - seaweed-data:/data
+
 volumes:
   mysql-data:
   redis-data:

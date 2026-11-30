@@ -1,56 +1,124 @@
-# 职达·AI（TalentMirror）
+# 职达·AI —— AI 模拟面试与简历筛选系统
 
-AI 模拟面试与简历筛选系统 —— 求职者简历优化/评分/AI 视频面试；HR 硬条件过滤 + AI 评语筛选；管理端用户/题库/大模型配置/数据大盘。
+> 一个面向求职者与 HR 双端的智能化招聘平台：求职者获得 AI 简历优化、多维度评分与**真实追问式视频模拟面试**；HR 通过**硬条件规则引擎秒级过滤**与 **AI 深度简历评语**高效筛选候选人。全程由大模型驱动，已接入 DeepSeek 真实 API 生产运行。
 
-## 技术栈
+---
 
-- **后端**：JDK 21 · Spring Boot 3.4 · MyBatis-Plus · MySQL 8 · Flyway · Spring Security + JWT · Maven 多模块（zhida-common / framework / system / resume / job / interview / server）
-- **AI 网关**：OpenAI 兼容协议自研轻量客户端 —— DeepSeek / 通义千问 / 智谱 / Kimi / Ollama 配置化切换 + **Mock 模式**（无 API Key 全流程可演示）
-- **前端**：Vue 3.4 + TypeScript + Vite 5 + Pinia + Element Plus + ECharts；面试间用浏览器原生 getUserMedia / MediaRecorder / Web Speech API（ASR+TTS，零云成本）
-- **可选中间件**：Redis / RabbitMQ / MinIO（Docker Compose 提供；local profile 无需它们即可跑）
+## 🎯 项目亮点（面试官关注什么，这里有什么）
 
-## 快速启动（本机开发，已验证）
+### 1. 自研 LLM 网关，一套代码接入任意大模型
+不绑定单一厂商。基于 OpenAI 兼容协议自研轻量网关（`RestClient` + JSON 强制输出 + 稳健解析），**DeepSeek / 通义千问 / 智谱 / Kimi / Ollama 本地模型** 通过管理端配置即可热切换，无需重启；内置 **Mock Provider**，无 API Key 时全流程可演示。生产运行记录：**23 次真实调用 100% 成功，平均响应 1.77s**。
+
+**可靠性工程**：网络/超时异常 1.5s 退避自动重试；LLM 输出非 JSON 时自动降级重试；`ai_call_log` 全链路记录每次调用的供应商、Token 用量、耗时与成败，管理端可视化观测。
+
+### 2. 高并发架构下的防刷防线（成本护栏）
+真实 API Key 意味着真实账单。设计三层防护：
+- **角色级每日配额**（求职者 50 / HR 100 / 管理员 200 次/日，管理端可视化调整、即时生效），Redis 按日滚动计数
+- **登录防爆破**：Redis 滑窗计数，5 次错密锁定 15 分钟
+- **AI 调用日志**：异常调用模式可追溯
+
+### 3. 混合智能筛选：规则引擎 + LLM 各司其职
+HR 筛选不盲目依赖大模型：
+- **硬条件过滤走纯规则引擎**（学历序列映射、工作年限聚合解析、技能命中算法，命中率 ≥60% 判定），毫秒级响应，**18 个单元测试全绿**
+- **AI 评语负责深度洞察**：契合点、风险点、面试追问建议
+- 两者结合输出「通过 / 待定 / 淘汰」三档结论 + 命中明细，HR 人工终审
+
+### 4. 浏览器原生音视频，零云成本实现视频面试
+不依赖声网/腾讯云（节省成本），基于 `getUserMedia` + `MediaRecorder` 全程录像，**Web Speech API** 实现题目语音播报（TTS）与语音作答（ASR）。AI 面试官根据回答**动态追问**（最多 5 轮递进），面试结束异步生成多维度评估报告 + 逐题答题复盘报告。
+
+### 5. 企业级工程质量
+- **Maven 七模块分层**（common / framework / system / resume / job / interview / server），依赖边界清晰，可平滑拆分微服务
+- **Flyway** 版本化建表（4 个迁移脚本，幂等设计），启动即自动建库
+- **中间件可降级**：Redis/RabbitMQ/SeaweedFS(S3) 容器化部署；无 Docker 时 `local` profile 自动降级本地存储 + 线程池异步，一条命令也能跑
+- **Spring Security + JWT** 三角色 RBAC、方法级鉴权、任务归属校验防横向越权
+- **72 个 REST 接口** Swagger 文档化；PDF 导出（openhtmltopdf 中文字体内嵌）；文件本地/S3 双实现无缝切换
+
+---
+
+## 🏗️ 技术栈
+
+| 层 | 技术 |
+| --- | --- |
+| 后端 | **JDK 21**（虚拟线程）· Spring Boot 3.4 · Spring Security + JWT · MyBatis-Plus · Flyway |
+| AI | 自研 LLM 网关（OpenAI 兼容协议 · DeepSeek/通义/智谱/Kimi/Ollama 热切换 · Mock 兜底） |
+| 数据 | MySQL 8（15 张表）· Redis（配额/防爆破）· RabbitMQ（异步任务）· SeaweedFS（S3 兼容存储） |
+| 前端 | Vue 3.4 + TypeScript + Vite 5 · Element Plus · Pinia · ECharts · 原生 getUserMedia/MediaRecorder/Web Speech |
+| 部署 | Docker Compose（双编排文件）· 多阶段构建 · Nginx 反代 |
+
+**代码规模**：Java 108 文件 / 7576 行（15 个 Controller，72 接口）· Vue/TS 35 文件 / 4000+ 行（22 页面三端 SPA）
+
+---
+
+## 📸 核心功能一览
+
+### 求职者端
+- **简历工作台**：结构化编辑（教育/工作/项目/技能）+ PDF/Word 上传 AI 解析 → 结构化落库
+- **AI 优化**：逐条改写建议（原文对照+理由），采纳前自动版本快照、可回退
+- **AI 评分**：五维度打分 + 问题清单 + 改进建议
+- **视频模拟面试**：沉浸式深色面试间（REC 录制指示、进度步进、AI 呼吸光环、语音输入脉冲），AI 动态追问，答题报告逐题复盘（我的回答/AI 点评/标准答案要点/用时）+ 导出 TXT
+- **职位广场**：浏览投递，跟踪每份投递的过滤结论与 AI 评语
+
+### HR 端
+- **职位管理**：JD + 硬性条件（学历/年限/必备/加分技能）可视化配置
+- **筛选池**：求职者投递 + 批量上传外部简历自动解析进同一池子；三档结论色彩区分、命中明细 Tooltip
+- **AI 评语**：单份即时 / 批量异步（RabbitMQ + 任务轮询）
+- **决策流**：待筛选 → 通过/淘汰/约面，全程留痕
+
+### 管理端
+- **数据大盘**：8 项指标卡 + 面试趋势折线 + 投递分布饼图（ECharts）
+- **用户/题库管理**：三角色账号、岗位题库（技术/项目/行为/场景四类题型）
+- **大模型配置**：多供应商 CRUD + 一键启用热切换 + 连通性测试 + Key 脱敏
+- **AI 调用日志**：每次调用 Token/耗时/成败，汇总观测
+- **系统设置**：AI 配额、面试轮数、录像开关，即时生效
+
+---
+
+## 🚀 快速开始
 
 ```bash
-# 0. 仅需本机 MySQL（root/123456，或改 zhida-server/src/main/resources/application-local.yml）
-#    管理员 PowerShell 首次启动 MySQL 服务: net start MySQL84
-
-# 1. 后端（首次自动建库建表 + 演示数据）
+# 1. 后端（需本机 MySQL，root/123456，首次启动自动建表 + 演示数据）
 mvn -B -DskipTests install
 mvn -B spring-boot:run -pl zhida-server
 
 # 2. 前端
-cd web
-npm install
-npm run dev
-# 打开 http://localhost:5180（5173 若被其他项目占用时固定使用 5180）
+cd web && npm install && npm run dev
+# → http://localhost:5180
 ```
 
-**测试账号**（密码均为 `123456`）：`candidate` 求职者 / `hr` 招聘者 / `admin` 管理员
+**测试账号**（密码均 `123456`）：`candidate` 求职者 · `hr` 招聘者 · `admin` 管理员
 
-- Swagger：http://localhost:8080/swagger-ui.html
-- 面试语音功能请用 Chrome / Edge，允许摄像头与麦克风权限
+Docker 完整部署、真实大模型接入步骤见 [docs/03-部署手册.md](docs/03-部署手册.md)。
 
-## 一键部署（Docker）
-
-```bash
-# 开发中间件（mysql/redis/rabbitmq/minio）
-docker compose -f docker/docker-compose.yml up -d
-
-# 生产全套（含前后端镜像构建）
-docker compose -f docker/docker-compose.prod.yml up -d --build
-```
-
-## 接入真实大模型
-
-管理端 → 大模型配置 → 编辑预置的 DeepSeek 配置 → 填入 API Key → mock 置否 → **启用**（即时生效，无需重启；"测试连通"可验证；全部停用回到 Mock）。
-
-## 文档
+## 📚 文档
 
 | 文档 | 内容 |
 | --- | --- |
-| docs/01-需求说明书.md | 业务需求（已与需求方逐项确认） |
-| docs/02-技术架构与详细设计.md | 架构/选型/流程/里程碑 |
-| docs/03-部署手册.md | 本机/中间件/Docker 三种模式 + FAQ |
-| docs/04-数据库设计.md | ER 关系 + 15 张表 + JSON 约定 |
-| docs/05-API接口文档.md | 全部 REST 接口 |
+| [需求说明书](docs/01-需求说明书.md) | 业务背景、角色用例、范围边界 |
+| [技术架构与详细设计](docs/02-技术架构与详细设计.md) | 架构图、选型决策、核心流程时序 |
+| [部署手册](docs/03-部署手册.md) | 本机/容器/生产三种模式 + 踩坑 FAQ |
+| [数据库设计](docs/04-数据库设计.md) | ER 关系、15 张表、JSON 结构约定 |
+| [API 接口文档](docs/05-API接口文档.md) | 72 个接口速查（Swagger 可交互调试） |
+
+## 🧠 踩坑与解决（真实开发记录）
+
+| 问题 | 解决 |
+| --- | --- |
+| 两个领域模块各自定义同名 Mapper 导致 Bean 冲突 | 只读侧重命名为 `JobPositionRefMapper`，按职责拆分命名 |
+| 循环依赖（Service ↔ Async Worker）×2 | `ObjectProvider` 延迟解析 / 文本抽取下沉独立组件，保持无环依赖图 |
+| openhtmltopdf 中文粗体渲染 NPE | 单字体 ttf 优先于 ttc 集合提取；CSS 禁用 bold/italic 变体请求 |
+| MinIO 开源版归档停服（AIStor 无 license 锁死 S3） | 迁移 **SeaweedFS**（Apache 2.0，S3 兼容），存储抽象层零改动切换 |
+| JDBC URL `characterEncoding=utf8mb4` 启动失败 | Connector/J 8.x 需 Java 字符集名 `UTF-8` |
+| 阿里云镜像依赖滞后（mybatis-plus 3.5.19 不存在） | 构建前按镜像元数据锁定可用版本 |
+
+---
+
+## 📌 路线图
+
+- [ ] SSE 流式输出（面试官逐字播报）
+- [ ] 简历 PDF 模板多主题
+- [ ] HR 多维度人才对比视图
+- [ ] 移动端适配
+
+---
+
+*个人独立设计与全栈实现 · 从需求分析、架构设计到编码测试部署完整交付 · 持续迭代中*

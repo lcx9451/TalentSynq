@@ -204,6 +204,8 @@ public class InterviewService {
         var next = llmNextQuestion(session, history, current,
                 "这是第 " + nextSeq + " 轮提问，请根据候选人上一轮回答给出点评并追问或递进。");
         String feedback = StringUtils.hasText(next.feedback()) ? next.feedback() : "收到你的回答。";
+        current.setAiFeedback(feedback);
+        qaMapper.updateById(current);
         if (next.shouldContinue() && canContinue && StringUtils.hasText(next.nextQuestion())) {
             InterviewQa qa = new InterviewQa();
             qa.setSessionId(sessionId);

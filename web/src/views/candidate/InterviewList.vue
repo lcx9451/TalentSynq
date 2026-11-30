@@ -36,6 +36,8 @@
             <span v-if="r.hasReport" class="rep-chip"><el-icon><Document /></el-icon>&nbsp;评估报告</span>
             <span v-else-if="r.status !== 'ONGOING'" class="rep-chip none">无报告</span>
             <div style="flex:1"></div>
+            <span v-if="r.hasReport" class="go-link sub" @click.stop="$router.push('/candidate/interviews/' + r.id + '/answers')">答题记录</span>
+            <div style="flex:1"></div>
             <span class="go-link">
               {{ r.status === 'ONGOING' ? '继续面试 →' : (r.hasReport ? '查看报告 →' : '') }}
             </span>
@@ -139,4 +141,6 @@ onMounted(async () => {
 }
 .rep-chip.none { color: var(--zhida-text-3); background: var(--zhida-bg); }
 .go-link { color: var(--zhida-primary); font-size: 13px; font-weight: 500; }
+.go-link.sub { color: var(--zhida-text-2); font-weight: 400; cursor: pointer; }
+.go-link.sub:hover { color: var(--zhida-primary); }
 </style>

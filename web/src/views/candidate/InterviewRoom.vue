@@ -247,7 +247,7 @@ onMounted(async () => {
   try {
     const detail: any = await getSession(id)
     session.value = detail.session || detail
-    const qaList: any[] = detail.qaList || detail.qas || []
+    const qaList: any[] = detail.qas || detail.qaList || []
     if (session.value?.status !== 'ONGOING') {
       ElMessage.warning('该面试已结束')
       router.replace('/candidate/interviews/' + id + '/report')

@@ -4,7 +4,12 @@
       <div class="top">
         <el-progress type="circle" :percentage="report.totalScore || 0" :width="150" />
         <div class="tlabel">综合评分</div>
-        <el-button type="primary" style="margin-left:30px" @click="downloadReport(id)">导出报告 PDF</el-button>
+        <div style="margin-left:30px; display:inline-flex; gap:10px">
+          <el-button @click="$router.push('/candidate/interviews/' + id + '/answers')">
+            <el-icon><Memo /></el-icon>&nbsp;逐题答题报告
+          </el-button>
+          <el-button type="primary" @click="downloadReport(id)">导出报告 PDF</el-button>
+        </div>
       </div>
       <div v-for="d in (report.dimensions || report.dims || [])" :key="d.name" class="dim">
         <div class="dimline"><span>{{ d.name }}</span><b>{{ d.score }}</b></div>

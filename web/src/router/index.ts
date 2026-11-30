@@ -11,6 +11,7 @@ import Applications from '@/views/candidate/Applications.vue'
 import InterviewList from '@/views/candidate/InterviewList.vue'
 import InterviewRoom from '@/views/candidate/InterviewRoom.vue'
 import InterviewReport from '@/views/candidate/InterviewReport.vue'
+import InterviewAnswers from '@/views/candidate/InterviewAnswers.vue'
 import Positions from '@/views/hr/Positions.vue'
 import Pipeline from '@/views/hr/Pipeline.vue'
 import Dashboard from '@/views/admin/Dashboard.vue'
@@ -37,6 +38,7 @@ const router = createRouter({
         { path: 'candidate/interviews', component: InterviewList, meta: { role: 'CANDIDATE', title: 'AI模拟面试' } },
         { path: 'candidate/interviews/:id/room', component: InterviewRoom, meta: { role: 'CANDIDATE', title: '面试间' } },
         { path: 'candidate/interviews/:id/report', component: InterviewReport, meta: { role: 'CANDIDATE', title: '面试报告' } },
+        { path: 'candidate/interviews/:id/answers', component: InterviewAnswers, meta: { role: 'CANDIDATE', title: '答题报告' } },
         { path: 'hr/positions', component: Positions, meta: { role: 'HR', title: '职位管理' } },
         { path: 'hr/positions/:id/pipeline', component: Pipeline, meta: { role: 'HR', title: '筛选池' } },
         { path: 'admin/dashboard', component: Dashboard, meta: { role: 'ADMIN', title: '数据大盘' } },

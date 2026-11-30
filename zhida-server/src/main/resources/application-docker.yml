@@ -1,0 +1,18 @@
+# Docker Compose 环境（SPRING_PROFILES_ACTIVE=docker）：完整中间件栈
+spring:
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:mysql}:${MYSQL_PORT:3306}/${MYSQL_DB:zhida_ai}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:zhida}
+    password: ${MYSQL_PASSWORD:zhida123456}
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:rabbitmq}
+    username: ${RABBITMQ_USER:zhida}
+    password: ${RABBITMQ_PASS:zhida123456}
+zhida:
+  storage:
+    type: ${STORAGE_TYPE:minio}
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://minio:9000}

@@ -1,0 +1,3 @@
+
+  职达·AI (zhida-ai)  模拟面试与简历筛选系统
+  Spring Boot ${spring-boot.version} · JDK 21

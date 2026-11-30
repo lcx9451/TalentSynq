@@ -13,7 +13,10 @@ import org.springframework.stereotype.Component;
 
 import java.io.InputStream;
 
-/** MinIO 存储（zhida.storage.type=minio 时启用，配合 docker-compose）。 */
+/**
+ * S3 兼容对象存储（zhida.storage.type=minio 时启用）。
+ * 名称沿用 MinIO 客户端：适配任何 S3 兼容服务（SeaweedFS / MinIO / AWS S3），当前指向 SeaweedFS。
+ */
 @Component
 @ConditionalOnProperty(name = "zhida.storage.type", havingValue = "minio")
 @Slf4j

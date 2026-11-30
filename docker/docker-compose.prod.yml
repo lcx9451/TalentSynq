@@ -12,7 +12,7 @@ services:
       - mysql-data:/var/lib/mysql
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", -uroot, -pzhida123456]
+      test: ["CMD", "mysqladmin", "ping", "-uroot", "-pzhida123456"]
       interval: 10s
       retries: 12
 
@@ -31,16 +31,12 @@ services:
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    ports:
-      - "9001:9001"
+  seaweedfs:
+    image: chrislusf/seaweedfs:3.80
+    container_name: zhida-seaweedfs
+    command: server -s3 -volume.max=0 -master.volumeSizeLimitMB=102400
     volumes:
-      - minio-data:/data
+      - seaweed-data:/data
 
   server:
     build:
@@ -57,7 +53,9 @@ services:
       RABBITMQ_USER: zhida
       RABBITMQ_PASS: zhida123456
       STORAGE_TYPE: minio
-      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ENDPOINT: http://seaweedfs:8333
+      MINIO_ACCESS_KEY: admin
+      MINIO_SECRET_KEY: admin
     depends_on:
       mysql:
         condition: service_healthy
@@ -65,7 +63,7 @@ services:
         condition: service_started
       rabbitmq:
         condition: service_started
-      minio:
+      seaweedfs:
         condition: service_started
     expose:
       - "8080"
@@ -83,4 +81,4 @@ volumes:
   mysql-data:
   redis-data:
   rabbitmq-data:
-  minio-data:
+  seaweed-data:

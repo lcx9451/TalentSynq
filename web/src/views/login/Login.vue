@@ -30,12 +30,6 @@
           </el-form-item>
           <el-button type="primary" size="large" class="login-btn" :loading="loading" @click="onLogin">登 录</el-button>
         </el-form>
-        <el-divider class="demo-div">演示账号（密码 123456）</el-divider>
-        <div class="demo-row">
-          <el-button plain @click="fill('candidate')"><el-icon><User /></el-icon>求职者</el-button>
-          <el-button plain @click="fill('hr')"><el-icon><Briefcase /></el-icon>HR</el-button>
-          <el-button plain @click="fill('admin')"><el-icon><Setting /></el-icon>管理员</el-button>
-        </div>
         <div class="reg">还没有账号？<router-link to="/register">立即注册</router-link></div>
       </el-card>
     </div>
@@ -52,8 +46,6 @@ const router = useRouter()
 const auth = useAuthStore()
 const form = reactive({ username: '', password: '' })
 const loading = ref(false)
-
-function fill(u: string) { form.username = u; form.password = '123456' }
 
 async function onLogin() {
   if (!form.username || !form.password) return ElMessage.warning('请输入用户名和密码')
@@ -97,11 +89,7 @@ async function onLogin() {
 .title { text-align: center; margin: 6px 0 4px; font-size: 22px; }
 .sub2 { text-align: center; color: var(--zhida-text-3); margin: 0 0 22px; font-size: 13px; }
 .login-btn { width: 100%; margin-top: 4px; letter-spacing: 6px; }
-.demo-div { margin: 22px 0 14px; }
-.demo-div :deep(.el-divider__text) { font-size: 12px; color: var(--zhida-text-3); }
-.demo-row { display: flex; gap: 10px; }
-.demo-row .el-button { flex: 1; }
-.reg { margin-top: 18px; font-size: 13px; text-align: center; color: var(--zhida-text-2); }
+.reg { margin-top: 22px; font-size: 13px; text-align: center; color: var(--zhida-text-2); }
 .reg a { color: var(--zhida-primary); text-decoration: none; }
 @media (max-width: 900px) { .brand-pane { display: none; } }
 </style>

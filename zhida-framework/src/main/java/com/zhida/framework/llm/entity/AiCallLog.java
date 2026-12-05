@@ -16,6 +16,18 @@ public class AiCallLog {
 
     private String scene;
 
+    /** 业务对象标识：resume:{id} / session:{id} / application:{id} / config:{id} */
+    private String bizId;
+
+    /** 一次 HTTP 请求的追踪 ID，异步任务为空 */
+    private String requestId;
+
+    /** 提示词版本（PromptRegistry 维护），0/空表示未受控 */
+    private Integer promptVersion;
+
+    /** 提示词指纹：messages 拼接的 SHA-256 前 16 位，用于识别"文案被悄悄改过" */
+    private String promptHash;
+
     private String provider;
 
     private String model;

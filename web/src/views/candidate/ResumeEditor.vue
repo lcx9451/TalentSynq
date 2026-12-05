@@ -86,7 +86,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElNotification } from 'element-plus'
 import {
   getResume, updateResume, addResumeItem, updateResumeItem, deleteResumeItem,
-  saveSkills, deleteSkill, uploadResume
+  saveSkills, deleteSkill, sortResumeItem, uploadResume
 } from '@/api/resume'
 import { pollTask } from '@/api/common'
 
@@ -99,6 +99,9 @@ const form = reactive<any>({ title: '', summary: '', baseInfo: '' })
 const base = reactive<any>({ name: '', phone: '', email: '', intendedPosition: '' })
 const items = ref<any[]>([])
 const skills = ref<any[]>([])
+/** 技能新增输入框：模板里 v-model 绑的就是这两个 ref（此前漏声明，"添加技能"点了会报错） */
+const skillName = ref('')
+const skillLevel = ref('熟练')
 
 const sections = [
   { type: 'EDU', title: '教育经历', main: (c: any) => c?.school || '-', sub: (c: any) => [c?.major, c?.degree].filter(Boolean).join(' · ') },
@@ -130,14 +133,15 @@ async function saveItem() {
   load()
 }
 
-// 模块内排序：与相邻条目交换 sort 值并持久化
+// 模块内排序：sort 是同类型内序号，必须走 /items/{itemId}/sort 专用接口
+//（/items/{itemId} 只接受 content，传 sort 会被后端 400 "模块内容不能为空" 拒掉）
 async function moveItem(type: string, it: any, dir: -1 | 1) {
   const list = itemsOf(type)
   const idx = list.findIndex((x: any) => x.id === it.id)
   const swap = list[idx + dir]
   if (!swap) return
-  await updateResumeItem(id, it.id, { sort: swap.sort || idx + dir })
-  await updateResumeItem(id, swap.id, { sort: it.sort || idx })
+  await sortResumeItem(id, it.id, idx + dir)
+  await sortResumeItem(id, swap.id, idx)
   load()
 }
 

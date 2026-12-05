@@ -44,6 +44,8 @@ public class ResumeService {
 
     public static final String SNAPSHOT_REASON_AI_APPLY = "AI采纳前自动备份";
     public static final String SNAPSHOT_REASON_RESTORE = "回退快照前自动备份";
+    /** 上传后自动生成标题时的临时后缀，解析结束（成功或失败）要去掉。 */
+    public static final String PARSING_SUFFIX = "（解析中）";
 
     private static final Set<String> ITEM_TYPES =
             Set.of(ResumeItem.TYPE_EDU, ResumeItem.TYPE_WORK, ResumeItem.TYPE_PROJECT);
@@ -369,6 +371,31 @@ public class ResumeService {
 
     // ==================== 解析落库（供异步解析服务复用） ====================
 
+    /** 解析失败：只去掉标题里的"（解析中）"，避免留下永久性的脏标题（状态仍为 DRAFT）。 */
+    public void markParseFailed(Long resumeId) {
+        try {
+            Resume resume = resumeMapper.selectById(resumeId);
+            String cleanTitle = resume == null ? null : stripParsingSuffix(resume.getTitle());
+            if (cleanTitle != null) {
+                Resume patch = new Resume();
+                patch.setId(resumeId);
+                patch.setTitle(cleanTitle);
+                resumeMapper.updateById(patch);
+            }
+        } catch (Exception e) {
+            log.warn("清理解析中标题失败: resumeId={} {}", resumeId, e.getMessage());
+        }
+    }
+
+    /** "xx（解析中）" → "xx"；没有该后缀时返回 null（表示无需更新）。 */
+    private String stripParsingSuffix(String title) {
+        if (title == null || !title.endsWith(PARSING_SUFFIX)) {
+            return null;
+        }
+        String cleaned = title.substring(0, title.length() - PARSING_SUFFIX.length()).trim();
+        return cleaned.isEmpty() ? "未命名简历" : cleaned;
+    }
+
     /** LLM 解析结果落库：覆盖 baseInfo/summary，重建 items/skills，状态置 COMPLETED（幂等，可重试）。 */
     @Transactional
     public void saveParsedResume(Long resumeId, com.zhida.resume.dto.ResumeDtos.ParseResult parsed) {
@@ -379,6 +406,10 @@ public class ResumeService {
         patch.setBaseInfo(baseInfo.isEmpty() ? null : baseInfo.toJson());
         patch.setSummary(parsed.summary());
         patch.setStatus("COMPLETED");
+        String cleanTitle = stripParsingSuffix(resume.getTitle());
+        if (cleanTitle != null) {
+            patch.setTitle(cleanTitle);
+        }
         resumeMapper.updateById(patch);
         itemMapper.delete(Wrappers.<ResumeItem>lambdaQuery().eq(ResumeItem::getResumeId, resume.getId()));
         int sort = 0;

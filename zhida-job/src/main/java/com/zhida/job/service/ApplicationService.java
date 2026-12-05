@@ -50,8 +50,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * 投递/筛选池聚合服务：
@@ -106,6 +109,14 @@ public class ApplicationService {
         if (!resume.getUserId().equals(userId)) {
             throw new BizException(403, "只能使用本人简历投递");
         }
+        // 幂等：同一候选人对同一职位只允许一条有效投递；并发场景由唯一索引 uk_apply_uniq 兜底
+        Long duplicated = applicationMapper.selectCount(Wrappers.<JobApplication>lambdaQuery()
+                .eq(JobApplication::getPositionId, position.getId())
+                .eq(JobApplication::getCandidateId, userId)
+                .eq(JobApplication::getSource, JobApplication.SOURCE_APPLY));
+        if (duplicated != null && duplicated > 0) {
+            throw new BizException("你已投递过该职位，请勿重复投递");
+        }
         JobApplication application = new JobApplication();
         application.setPositionId(position.getId());
         application.setResumeId(resume.getId());
@@ -113,10 +124,20 @@ public class ApplicationService {
         application.setSource(JobApplication.SOURCE_APPLY);
         application.setStatus(JobApplication.STATUS_WAIT);
         application.setDeleted(0);
-        applicationMapper.insert(application);
-        // 投递后立即同步执行硬过滤
-        application.setFilterResult(runHardFilter(position, resume.getId()));
-        applicationMapper.updateById(application);
+        try {
+            applicationMapper.insert(application);
+        } catch (org.springframework.dao.DuplicateKeyException e) {
+            throw new BizException("你已投递过该职位，请勿重复投递");
+        }
+        // 投递后立即同步执行硬过滤（纯内存计算，不涉及 IO）
+        FilterResult result = runHardFilter(position, resume.getId());
+        JobApplication patch = new JobApplication();
+        patch.setId(application.getId());
+        patch.setFilterResult(JobDtos.writeJson(result));
+        patch.setVerdict(result.verdict());
+        applicationMapper.updateById(patch);
+        application.setFilterResult(patch.getFilterResult());
+        application.setVerdict(patch.getVerdict());
         log.info("求职者投递成功: applicationId={} positionId={} resumeId={} userId={}",
                 application.getId(), positionId, resume.getId(), userId);
         return application;
@@ -145,7 +166,8 @@ public class ApplicationService {
      */
     @Transactional
     public UploadResp uploadResumes(Long positionId, List<MultipartFile> files) throws Exception {
-        JobPosition position = positionService.requireExists(positionId);
+        // 归属校验：只能往自己发布的职位上传简历，避免 HR 之间互相写入筛选池
+        JobPosition position = positionService.requireOwned(positionId);
         if (files == null || files.isEmpty()) {
             throw new BizException("请选择要上传的简历文件");
         }
@@ -214,36 +236,43 @@ public class ApplicationService {
 
     // ==================== 筛选池 ====================
 
-    /** HR 筛选池分页（status/source 走数据库过滤；verdict 为 JSON 字段，应用层过滤+手工分页）。 */
+    /**
+     * HR 筛选池分页：status/source/verdict 全部下推到 SQL，索引可用，避免全表捞取。
+     *
+     * <p>`org` 是按机构名（公司/学校/项目名）前缀过滤，走 V11 的生成列 `resume_item.org_name`。
+     * 这里先用子查询拿到 resume_id 集合再收口到"本职位"，顺序不能反：
+     * 先按职位收口，过滤只会在自己的候选人里发生，不会把别人的候选人捞出来。
+     */
     public PageResult<ApplicationListVO> poolPage(Long positionId, long pageNum, long pageSize,
-                                                  String verdict, String status, String source) {
-        positionService.requireExists(positionId);
-        boolean hasVerdict = StringUtils.hasText(verdict);
+                                                  String verdict, String status, String source, String org) {
+        positionService.requireOwned(positionId);
         var wrapper = Wrappers.<JobApplication>lambdaQuery()
                 .eq(JobApplication::getPositionId, positionId)
                 .eq(StringUtils.hasText(status), JobApplication::getStatus, status)
                 .eq(StringUtils.hasText(source), JobApplication::getSource, source)
+                .eq(StringUtils.hasText(verdict), JobApplication::getVerdict, verdict)
                 .orderByAsc(JobApplication::getId);
-        if (!hasVerdict) {
-            Page<JobApplication> page = applicationMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
-            return new PageResult<>(page.getTotal(), page.getPages(), page.getCurrent(), page.getSize(),
-                    page.getRecords().stream().map(this::toListVO).toList());
+        if (StringUtils.hasText(org)) {
+            List<Long> resumeIds = resumeItemMapper.selectResumeIdsByOrgPrefix(
+                    ResumeItem.TYPE_WORK, org.trim());
+            List<Long> eduIds = resumeItemMapper.selectResumeIdsByOrgPrefix(
+                    ResumeItem.TYPE_EDU, org.trim());
+            Set<Long> merged = new java.util.HashSet<>(resumeIds);
+            merged.addAll(eduIds);
+            // 空集合必须显式短路：`IN ()` 在 MP 里会被拼成非法 SQL
+            if (merged.isEmpty()) {
+                return new PageResult<>(0L, 0L, pageNum, pageSize, List.of());
+            }
+            wrapper.in(JobApplication::getResumeId, merged);
         }
-        // verdict 在 JSON 字段内，数据库层不便直接过滤：全量取出后应用层过滤 + 手工分页
-        List<ApplicationListVO> all = applicationMapper.selectList(wrapper).stream()
-                .map(this::toListVO)
-                .filter(v -> v.filterResult() != null && verdict.equals(v.filterResult().verdict()))
-                .toList();
-        long total = all.size();
-        long pages = pageSize == 0 ? 0 : (total + pageSize - 1) / pageSize;
-        int from = (int) Math.min((long) Math.max(pageNum - 1, 0) * pageSize, total);
-        int to = (int) Math.min((long) from + pageSize, total);
-        return new PageResult<>(total, pages, pageNum, pageSize, all.subList(from, to));
+        Page<JobApplication> page = applicationMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
+        return new PageResult<>(page.getTotal(), page.getPages(), page.getCurrent(), page.getSize(),
+                toListVOs(page.getRecords()));
     }
 
     /** 单份详情（含完整结构化简历）。 */
     public ApplicationDetailVO detail(Long positionId, Long applicationId) {
-        positionService.requireExists(positionId);
+        positionService.requireOwned(positionId);
         JobApplication application = requireOfPosition(applicationId, positionId);
         Object resumeVO = resumeService.detailOf(
                 resumeService.requireExists(application.getResumeId()),
@@ -258,7 +287,7 @@ public class ApplicationService {
     /** HR 决策（仅本职位）。 */
     @Transactional
     public void updateStatus(Long positionId, Long applicationId, ApplicationStatusReq req) {
-        positionService.requireExists(positionId);
+        positionService.requireOwned(positionId);
         req.validate();
         JobApplication application = requireOfPosition(applicationId, positionId);
         JobApplication patch = new JobApplication();
@@ -272,16 +301,15 @@ public class ApplicationService {
 
     // ==================== AI 评语 ====================
 
-    /** 单份 AI 评语：组装简历结构化文本 + JD + hardRules 调 LLM（scene=RESUME_COMMENT），写 ai_comment 并返回。 */
-    @Transactional
+    /**
+     * 单份 AI 评语：调 LLM 生成后落库。
+     * 注意：LLM 调用（秒级到十几秒）必须在事务外执行，否则会长时间占用数据库连接。
+     */
     public JobDtos.AiCommentResp aiComment(Long positionId, Long applicationId) {
         positionService.requireExists(positionId);
         JobApplication application = requireOfPosition(applicationId, positionId);
         String comment = generateComment(application);
-        JobApplication patch = new JobApplication();
-        patch.setId(application.getId());
-        patch.setAiComment(comment);
-        applicationMapper.updateById(patch);
+        saveAiComment(application.getId(), comment);
         return new JobDtos.AiCommentResp(application.getId(), comment);
     }
 
@@ -313,12 +341,11 @@ public class ApplicationService {
 
     // ==================== 供 Worker 与内部复用 ====================
 
-    /** 执行硬过滤并返回 filter_result JSON（投递时同步执行）。 */
-    public String runHardFilter(JobPosition position, Long resumeId) {
+    /** 执行硬过滤（纯计算，不落库）。 */
+    public FilterResult runHardFilter(JobPosition position, Long resumeId) {
         HardRules rules = HardRules.parse(position.getHardRules());
         ResumeProfile profile = profileBuilder.build(loadView(resumeId));
-        FilterResult result = filterEngine.evaluate(profile, rules);
-        return JobDtos.writeJson(result);
+        return filterEngine.evaluate(profile, rules);
     }
 
     /** 组装评语提示词并调用 LLM（单份与批量 Worker 复用）。 */
@@ -345,15 +372,17 @@ public class ApplicationService {
         List<ChatMessage> messages = List.of(
                 ChatMessage.system(COMMENT_SYSTEM_PROMPT),
                 ChatMessage.user(user.toString()));
-        return llmClient.chat(LlmRequest.of(LlmScenes.RESUME_COMMENT, messages)).content();
+        return llmClient.chat(
+                LlmRequest.of(LlmScenes.RESUME_COMMENT, messages, "application:" + application.getId())).content();
     }
 
-    /** 写入硬过滤结论 JSON（解析 Worker 解析完成后补跑过滤时复用）。 */
+    /** 写入硬过滤结论（JSON 明细 + 索引列同时更新；解析 Worker 补跑过滤时复用）。 */
     @Transactional
-    public void saveFilterResult(Long applicationId, String filterResultJson) {
+    public void saveFilterResult(Long applicationId, FilterResult result) {
         JobApplication patch = new JobApplication();
         patch.setId(applicationId);
-        patch.setFilterResult(filterResultJson);
+        patch.setFilterResult(JobDtos.writeJson(result));
+        patch.setVerdict(result.verdict());
         applicationMapper.updateById(patch);
     }
 
@@ -403,20 +432,58 @@ public class ApplicationService {
                 .orderByAsc(ResumeSkill::getId));
     }
 
-    private ApplicationListVO toListVO(JobApplication a) {
-        ResumeDigest digest = null;
+    /**
+     * 列表行组装：一次批量取回本页涉及的简历/模块/技能，按 resumeId 归组，
+     * 避免逐行 3 次查询的 N+1（原实现每行都要查 resume、resume_item、resume_skill）。
+     */
+    private List<ApplicationListVO> toListVOs(List<JobApplication> applications) {
+        if (applications == null || applications.isEmpty()) {
+            return List.of();
+        }
+        List<Long> resumeIds = applications.stream()
+                .map(JobApplication::getResumeId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, Resume> resumes = resumeIds.isEmpty() ? Map.of()
+                : resumeMapper.selectByIds(resumeIds).stream()
+                .collect(Collectors.toMap(Resume::getId, r -> r, (a, b) -> a));
+        Map<Long, List<ResumeItem>> items = resumeIds.isEmpty() ? Map.of()
+                : resumeItemMapper.selectList(Wrappers.<ResumeItem>lambdaQuery()
+                .in(ResumeItem::getResumeId, resumeIds)
+                .orderByAsc(ResumeItem::getSort)
+                .orderByAsc(ResumeItem::getId))
+                .stream().collect(Collectors.groupingBy(ResumeItem::getResumeId));
+        Map<Long, List<ResumeSkill>> skills = resumeIds.isEmpty() ? Map.of()
+                : resumeSkillMapper.selectList(Wrappers.<ResumeSkill>lambdaQuery()
+                .in(ResumeSkill::getResumeId, resumeIds)
+                .orderByAsc(ResumeSkill::getId))
+                .stream().collect(Collectors.groupingBy(ResumeSkill::getResumeId));
+
+        return applications.stream()
+                .map(a -> new ApplicationListVO(a.getId(), a.getPositionId(), a.getResumeId(), a.getCandidateId(),
+                        a.getSource(), a.getStatus(), fmt(a.getCreateTime()),
+                        FilterResultVO.parse(a.getFilterResult()), a.getAiComment(), a.getHrRemark(),
+                        digestOf(resumes.get(a.getResumeId()), items.get(a.getResumeId()), skills.get(a.getResumeId()))))
+                .toList();
+    }
+
+    /** 由已批量加载的简历数据构建行内摘要；简历缺失/已删则返回 null，不影响整页。 */
+    private ResumeDigest digestOf(Resume resume, List<ResumeItem> items, List<ResumeSkill> skills) {
+        if (resume == null || (resume.getDeleted() != null && resume.getDeleted() == 1)) {
+            return null;
+        }
         try {
-            Resume resume = resumeService.requireExists(a.getResumeId());
-            ResumeProfile profile = profileBuilder.build(loadView(resume.getId()));
+            ResumeAssembler.StructuredView view = resumeAssembler.toView(resume,
+                    items == null ? List.of() : items, skills == null ? List.of() : skills);
+            ResumeProfile profile = profileBuilder.build(view);
             BaseInfo base = BaseInfo.fromJson(resume.getBaseInfo());
-            digest = new ResumeDigest(base.name(), base.intendedPosition(),
+            return new ResumeDigest(base.name(), base.intendedPosition(),
                     profile.highestDegree(), profile.totalYears(), List.copyOf(profile.skillList()));
         } catch (Exception e) {
-            log.warn("简历摘要构建失败: applicationId={} resumeId={}", a.getId(), a.getResumeId(), e);
+            log.warn("简历摘要构建失败: resumeId={}", resume.getId(), e);
+            return null;
         }
-        return new ApplicationListVO(a.getId(), a.getPositionId(), a.getResumeId(), a.getCandidateId(),
-                a.getSource(), a.getStatus(), fmt(a.getCreateTime()),
-                FilterResultVO.parse(a.getFilterResult()), a.getAiComment(), a.getHrRemark(), digest);
     }
 
     private static String fmt(java.time.LocalDateTime time) {

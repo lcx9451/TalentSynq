@@ -21,6 +21,11 @@
           <el-radio-button value="REVIEW">待定</el-radio-button>
           <el-radio-button value="OUT">暂不符合</el-radio-button>
         </el-radio-group>
+        <!-- 机构名是前缀匹配（走生成列索引）：输入"字节"能命中"字节跳动"，输"节跳"不行 -->
+        <el-input v-model="org" placeholder="按公司/学校筛选，如 华中科技" clearable
+                  style="width:230px;margin-left:12px" @keyup.enter="load(1)" @clear="load(1)">
+          <template #append><el-button @click="load(1)">筛选</el-button></template>
+        </el-input>
         <div style="flex:1"></div>
         <el-upload :show-file-list="false" accept=".pdf,.doc,.docx" multiple :auto-upload="false" :on-change="onFiles">
           <el-button type="success">批量上传简历</el-button>
@@ -98,7 +103,7 @@ import {
   getPosition, listPositionApplications, uploadResumes, aiComment, aiCommentBatch,
   setApplicationStatus, getApplicationDetail
 } from '@/api/job'
-import { pollTask } from '@/api/common'
+import { pollTask, taskIdOf } from '@/api/common'
 import ResumeView from '@/components/ResumeView.vue'
 
 const route = useRoute()
@@ -109,6 +114,7 @@ const rows = ref<any[]>([])
 const total = ref(0)
 const loading = ref(false)
 const verdict = ref('')
+const org = ref('')
 const query = reactive({ pageNum: 1, pageSize: 10 })
 const selection = ref<any[]>([])
 const drawerVisible = ref(false)
@@ -136,7 +142,7 @@ async function load(p?: number) {
   if (p) query.pageNum = p
   loading.value = true
   try {
-    const page: any = await listPositionApplications(positionId, { ...query, verdict: verdict.value })
+    const page: any = await listPositionApplications(positionId, { ...query, verdict: verdict.value, org: org.value || undefined })
     rows.value = page.records || []
     total.value = page.total || 0
     try {
@@ -179,8 +185,12 @@ async function commentOne(row: any) {
 async function batchComment() {
   await ElMessageBox.confirm('对选中的 ' + selection.value.length + ' 份简历批量生成 AI 评语？', '批量评语', { type: 'info' })
   const resp: any = await aiCommentBatch(positionId, selection.value.map((r: any) => r.id))
-  ElNotification.success({ title: '评语生成中', message: '完成后自动刷新' })
-  if (resp.taskId) await pollTask(resp.taskId)
+  // 后端返回裸 taskId（R<Long>），也可能是 {taskId}/{taskIds:[]}，统一走 taskIdOf 收口
+  const taskIds: number[] = Array.isArray(resp)
+    ? resp
+    : (Array.isArray(resp?.taskIds) ? resp.taskIds : [taskIdOf(resp)].filter((x: any) => x != null))
+  ElNotification.success({ title: '评语生成中', message: taskIds.length ? '完成后自动刷新' : '已提交，请稍后刷新查看' })
+  await Promise.all(taskIds.map((t: number) => pollTask(t).catch(() => {})))
   ElMessage.success('批量评语完成')
   load()
 }

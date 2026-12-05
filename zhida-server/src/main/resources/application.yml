@@ -3,6 +3,9 @@ spring:
     name: zhida-ai
   profiles:
     active: local
+  threads:
+    virtual:
+      enabled: true
   servlet:
     multipart:
       max-file-size: 210MB
@@ -36,13 +39,36 @@ mybatis-plus:
       id-type: auto
 
 zhida:
+  cors:
+    # 前后端分离部署时填写前端域名，逗号分隔；同源部署（nginx 反代）无需配置
+    allowed-origins: ${ZHIDA_CORS_ORIGINS:http://localhost:5180,http://127.0.0.1:5180}
   jwt:
     secret: ${ZHIDA_JWT_SECRET:zhida-ai-local-dev-jwt-secret-key-please-change-32}
     expire-minutes: 720
+  crypto:
+    # 敏感字段（如大模型 api_key）落库加密密钥；生产必须通过环境变量注入且不可随部署包分发
+    key: ${ZHIDA_CRYPTO_KEY:}
   storage:
     type: local
     local-base-dir: ./data/storage
+  task:
+    # 任务队列在进程内，重启后遗留的 PENDING/RUNNING 无人接管：启动时统一置为 FAILED
+    # 多实例部署必须置 false（否则会误杀其他实例正在跑的任务），改用带租约的分布式队列
+    recover-on-startup: ${ZHIDA_TASK_RECOVER_ON_STARTUP:true}
+    # 运行期判定“卡死”的阈值：超过该分钟数仍停在 RUNNING 则置为 FAILED
+    stuck-minutes: ${ZHIDA_TASK_STUCK_MINUTES:30}
+  retention:
+    # 日志保留：先归档 CSV 再分批删行，凌晨自动执行
+    enabled: ${ZHIDA_RETENTION_ENABLED:true}
+    ai-log-days: ${ZHIDA_RETENTION_AI_DAYS:90}
+    audit-log-days: ${ZHIDA_RETENTION_AUDIT_DAYS:365}
+    archive-dir: ${ZHIDA_RETENTION_ARCHIVE_DIR:./data/archive}
+    batch-size: 2000
+    max-batches: 50
+    cron: "0 30 3 * * ?"
   llm:
+    # 传输实现：spring-ai=Spring AI Alibaba + Spring AI OpenAI（默认）；native=自研 HTTP 客户端（回滚开关）
+    engine: ${ZHIDA_LLM_ENGINE:spring-ai}
     mock: true
     provider: deepseek
     base-url: https://api.deepseek.com
@@ -51,6 +77,23 @@ zhida:
     temperature: 0.7
     timeout-seconds: 120
 
+management:
+  endpoints:
+    web:
+      exposure:
+        # 只开三个：health 给探针（无需登录）、info、metrics 给排障。开全部等于把 /env、/heapdump 交出去
+        include: health,info,metrics
+  endpoint:
+    health:
+      # 匿名只看 UP/DOWN，带 ADMIN token 才看 db/redis/diskSpace 明细
+      show-details: when_authorized
+  metrics:
+    tags:
+      application: zhida-ai
+
 logging:
   level:
     com.zhida: info
+  pattern:
+    # 带上请求追踪 ID（RequestIdFilter 写入 MDC），异步任务打印 "-"
+    console: "%d{HH:mm:ss.SSS} %-5level [%X{requestId:-}] %logger{36} - %msg%n"

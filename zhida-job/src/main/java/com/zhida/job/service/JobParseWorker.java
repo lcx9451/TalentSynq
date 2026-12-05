@@ -6,7 +6,9 @@ import com.zhida.framework.llm.LlmJsonUtil;
 import com.zhida.framework.llm.LlmRequest;
 import com.zhida.framework.llm.LlmScenes;
 import com.zhida.framework.task.TaskService;
+import com.zhida.framework.text.PiiMasker;
 import com.zhida.resume.dto.ResumeDtos.ParseResult;
+import com.zhida.resume.service.ResumeParseSupport;
 import com.zhida.resume.service.ResumeService;
 import com.zhida.resume.service.ResumeTextExtractor;
 import lombok.RequiredArgsConstructor;
@@ -42,7 +44,7 @@ public class JobParseWorker {
         try {
             taskService.running(taskId);
             String text = textExtractor.extractText(objectKey, ext);
-            ParseResult parsed = aiClient.parse(text);
+            ParseResult parsed = aiClient.parse(text, "resume:" + resumeId);
             resumeService.saveParsedResume(resumeId, parsed);
             // 解析完成后补跑硬过滤（上传创建 application 时简历尚未解析，无法过滤）
             if (applicationId != null) {
@@ -83,11 +85,12 @@ public class JobParseWorker {
 
         private final LlmClient llmClient;
 
-        public ParseResult parse(String resumeText) {
+        public ParseResult parse(String resumeText, String bizId) {
+            // 外发脱敏，联系方式解析后从原文回填
             String raw = llmClient.chat(LlmRequest.json(LlmScenes.RESUME_PARSE,
                     List.of(ChatMessage.system(PARSE_SYSTEM),
-                            ChatMessage.user("【简历全文】\n" + resumeText)))).content();
-            return LlmJsonUtil.parse(raw, ParseResult.class);
+                            ChatMessage.user("【简历全文】\n" + PiiMasker.mask(resumeText))), bizId)).content();
+            return ResumeParseSupport.restoreContact(LlmJsonUtil.parse(raw, ParseResult.class), resumeText);
         }
     }
 }

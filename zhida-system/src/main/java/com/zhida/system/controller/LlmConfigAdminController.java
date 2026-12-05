@@ -3,6 +3,7 @@ package com.zhida.system.controller;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.zhida.common.api.R;
 import com.zhida.common.exception.BizException;
+import com.zhida.framework.audit.Audit;
 import com.zhida.framework.llm.ChatMessage;
 import com.zhida.framework.llm.HttpLlmClient;
 import com.zhida.framework.llm.LlmProperties;
@@ -70,25 +71,28 @@ public class LlmConfigAdminController {
 
     @Operation(summary = "新增配置")
     @PostMapping
+    @Audit(action = "llm_config.create", target = "llm_config")
     public R<Void> create(@RequestBody SaveReq req) {
         LlmConfig config = new LlmConfig();
-        copy(req, config);
+        copy(req, config, null);
         config.setEnabled(0);
         configMapper.insert(config);
         return R.ok();
     }
 
-    @Operation(summary = "修改配置")
+    @Operation(summary = "修改配置（apiKey 留空或回传脱敏值时不覆盖原 Key）")
     @PutMapping("/{id}")
+    @Audit(action = "llm_config.update", target = "llm_config")
     public R<Void> update(@PathVariable Long id, @RequestBody SaveReq req) {
         LlmConfig config = require(id);
-        copy(req, config);
+        copy(req, config, config.getApiKey());
         configMapper.updateById(config);
         return R.ok();
     }
 
     @Operation(summary = "启用该配置（其他配置自动停用；mock=1 或未填 apiKey 时仍走 Mock 输出）")
     @PutMapping("/{id}/enable")
+    @Audit(action = "llm_config.enable", target = "llm_config")
     @Transactional
     public R<Void> enable(@PathVariable Long id) {
         LlmConfig config = require(id);
@@ -100,6 +104,7 @@ public class LlmConfigAdminController {
 
     @Operation(summary = "停用该配置（全部停用时回到 Mock 模式）")
     @PutMapping("/{id}/disable")
+    @Audit(action = "llm_config.disable", target = "llm_config")
     public R<Void> disable(@PathVariable Long id) {
         LlmConfig config = require(id);
         config.setEnabled(0);
@@ -109,6 +114,7 @@ public class LlmConfigAdminController {
 
     @Operation(summary = "删除配置")
     @DeleteMapping("/{id}")
+    @Audit(action = "llm_config.delete", target = "llm_config")
     public R<Void> delete(@PathVariable Long id) {
         configMapper.deleteById(id);
         return R.ok();
@@ -130,7 +136,8 @@ public class LlmConfigAdminController {
         p.setTemperature(config.getTemperature() == null ? 0.7 : config.getTemperature().doubleValue());
         HttpLlmClient client = new HttpLlmClient(p);
         LlmResponse resp = client.chat(LlmRequest.of("CONFIG_TEST",
-                List.of(ChatMessage.system("你是连通性测试助手"), ChatMessage.user("请只回复：OK"))));
+                List.of(ChatMessage.system("你是连通性测试助手"), ChatMessage.user("请只回复：OK")),
+                "config:" + id));
         return R.ok("调用成功，模型回复：" + resp.content());
     }
 
@@ -142,10 +149,19 @@ public class LlmConfigAdminController {
         return config;
     }
 
-    private void copy(SaveReq req, LlmConfig config) {
+    /**
+     * 覆盖写配置。apiKey 语义：留空 / 回传的是脱敏值（含 ****）时保留 existingKey，
+     * 避免"编辑温度把真实 Key 写成 sk-1234****abcd"这类静默损坏。
+     */
+    private void copy(SaveReq req, LlmConfig config, String existingKey) {
         config.setProvider(req.provider());
         config.setBaseUrl(req.baseUrl());
-        config.setApiKey(req.apiKey());
+        String incomingKey = req.apiKey();
+        if (incomingKey == null || incomingKey.isBlank() || incomingKey.contains("****")) {
+            config.setApiKey(existingKey);
+        } else {
+            config.setApiKey(incomingKey.trim());
+        }
         config.setModel(req.model());
         config.setTemperature(req.temperature() == null ? new BigDecimal("0.7") : req.temperature());
         config.setMock(req.mock() == null ? 1 : req.mock());

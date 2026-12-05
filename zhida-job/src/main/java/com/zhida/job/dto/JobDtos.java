@@ -192,6 +192,15 @@ public final class JobDtos {
                                       Object resume, String createTime) {
     }
 
+    /**
+     * JD 解析结果：从职位描述里抽出的硬性筛选规则 + 职责要点。
+     * 只做"预览"，是否写回 hard_rules 由 HR 在页面上确认——模型抽错一条会导致整批候选人被误筛。
+     */
+    public record JdParseResp(String minEducation, Integer minYears,
+                              List<String> mustSkills, List<String> plusSkills,
+                              List<String> responsibilities, String note) {
+    }
+
     /** 序列化 FilterResult 为 filter_result JSON。 */
     public static String writeJson(FilterResult result) {
         try {

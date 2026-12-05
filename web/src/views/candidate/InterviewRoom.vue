@@ -4,6 +4,9 @@
     <div class="topbar">
       <div class="tb-left">
         <span class="tb-title">{{ session?.direction || '通用面试' }}</span>
+        <el-tooltip v-if="resumeTitle" :content="'本次面试围绕《' + resumeTitle + '》里的项目与技能提问'" placement="bottom">
+          <span class="resume-chip"><el-icon><Document /></el-icon>&nbsp;按简历追问</span>
+        </el-tooltip>
         <span v-if="recording" class="rec"><span class="rec-dot"></span>REC</span>
         <span v-else-if="noCam" class="rec nocam">无录像</span>
       </div>
@@ -78,8 +81,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
-import { getSession, answerQuestion, finishSession } from '@/api/interview'
-import { pollTask } from '@/api/common'
+import { getSession, answerQuestionStream, finishSession } from '@/api/interview'
+import { pollTask, taskIdOf } from '@/api/common'
 
 const route = useRoute()
 const router = useRouter()
@@ -87,6 +90,7 @@ const id = route.params.id as string
 
 const loading = ref(true)
 const session = ref<any>(null)
+const resumeTitle = ref('')
 const current = ref<any>({ seq: 1, question: '', source: 'BANK' })
 const answerText = ref('')
 const feedback = ref('')
@@ -191,9 +195,18 @@ async function submit() {
   if (finished.value) return
   submitting.value = true
   aiState.value = '面试官思考中'
+  feedback.value = '' // 上一题的点评先清掉，让流式内容从空白开始逐字出现
   try {
-    const resp: any = await answerQuestion(id, { answerText: answerText.value.trim(), durationSec: duration.value })
-    feedback.value = resp.feedback || ''
+    // 走 SSE：点评边生成边显示；返回值和一次性接口一样（下一题 / 是否结束）
+    const resp: any = await answerQuestionStream(
+      id,
+      { answerText: answerText.value.trim(), durationSec: duration.value, seq: current.value.seq },
+      (text: string) => {
+        feedback.value += text
+      }
+    )
+    // 流式已经展示过完整点评，就用它；兜底才用 JSON 里的压缩版
+    feedback.value = feedback.value || resp.feedback || ''
     if (resp.nextQuestion) {
       current.value = resp.nextQuestion
       answerText.value = ''
@@ -203,6 +216,9 @@ async function submit() {
     } else {
       await finalize()
     }
+  } catch (e: any) {
+    ElMessage.error(e?.message || '提交失败，请重试')
+    aiState.value = '听你作答'
   } finally {
     submitting.value = false
   }
@@ -226,11 +242,9 @@ async function finalize() {
   if (blob) {
     const fd = new FormData()
     fd.append('file', blob, 'interview.webm')
-    const resp: any = await finishSession(id, fd)
-    taskId = resp?.taskId ?? null
+    taskId = taskIdOf(await finishSession(id, fd))
   } else {
-    const resp: any = await finishSession(id)
-    taskId = resp?.taskId ?? null
+    taskId = taskIdOf(await finishSession(id))
   }
   ElNotification.success({ title: '面试已结束', message: 'AI 正在生成评估报告，完成后自动跳转' })
   router.push('/candidate/interviews/' + id + '/report' + (taskId ? '?taskId=' + taskId : ''))
@@ -247,6 +261,7 @@ onMounted(async () => {
   try {
     const detail: any = await getSession(id)
     session.value = detail.session || detail
+    resumeTitle.value = detail.resumeTitle || ''
     const qaList: any[] = detail.qas || detail.qaList || []
     if (session.value?.status !== 'ONGOING') {
       ElMessage.warning('该面试已结束')
@@ -287,6 +302,11 @@ onUnmounted(() => {
 .rec { display: inline-flex; align-items: center; gap: 5px; color: #ff6b6b; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
 .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff4d4f; animation: blink 1.1s infinite; }
 .rec.nocam { color: #94a3b8; }
+.resume-chip {
+  display: inline-flex; align-items: center;
+  color: #7c3aed; background: rgba(124, 58, 237, .12);
+  border-radius: 12px; font-size: 12px; padding: 2px 10px; cursor: help;
+}
 @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
 .tb-steps { flex: 1; display: flex; justify-content: center; gap: 6px; }
 .step { display: flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 20px; background: rgba(255,255,255,.05); }

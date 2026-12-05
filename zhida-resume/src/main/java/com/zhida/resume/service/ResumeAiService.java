@@ -3,9 +3,12 @@ package com.zhida.resume.service;
 import com.zhida.common.exception.BizException;
 import com.zhida.framework.llm.ChatMessage;
 import com.zhida.framework.llm.LlmClient;
+import com.zhida.framework.llm.LlmException;
 import com.zhida.framework.llm.LlmJsonUtil;
 import com.zhida.framework.llm.LlmRequest;
 import com.zhida.framework.llm.LlmScenes;
+import com.zhida.framework.llm.LlmSchemas;
+import com.zhida.framework.text.PiiMasker;
 import com.zhida.resume.dto.ResumeDtos.ApplyReq;
 import com.zhida.resume.dto.ResumeDtos.ApplyResp;
 import com.zhida.resume.dto.ResumeDtos.DimensionDTO;
@@ -62,12 +65,16 @@ public class ResumeAiService {
     /**
      * 上传后解析：全文文本 → 结构化 ParseResult（由调用方落库）。
      */
-    public ParseResult parse(String resumeText) {
+    public ParseResult parse(String resumeText, String bizId) {
         List<ChatMessage> messages = List.of(
                 ChatMessage.system(PARSE_SYSTEM),
-                ChatMessage.user("【简历全文】\n" + resumeText));
-        String raw = llmClient.chat(LlmRequest.json(LlmScenes.RESUME_PARSE, messages)).content();
-        return LlmJsonUtil.parse(raw, ParseResult.class);
+                ChatMessage.user("【简历全文】\n" + PiiMasker.mask(resumeText)));
+        String raw = llmClient.chat(LlmRequest.json(LlmScenes.RESUME_PARSE, messages, bizId,
+                LlmSchemas.json(ParseResult.class))).content();
+        ParseResult parsed = LlmJsonUtil.parse(raw, ParseResult.class);
+        requireParsed(parsed);
+        // 外发的是脱敏文本，联系方式从原文回填
+        return ResumeParseSupport.restoreContact(parsed, resumeText);
     }
 
     /** AI 优化建议（即时返回，不落库）。 */
@@ -80,7 +87,8 @@ public class ResumeAiService {
         List<ChatMessage> messages = List.of(
                 ChatMessage.system(OPTIMIZE_SYSTEM),
                 ChatMessage.user("【优化重点】\n" + focus + "\n\n【简历内容】\n" + text));
-        String raw = llmClient.chat(LlmRequest.json(LlmScenes.RESUME_OPTIMIZE, messages)).content();
+        String raw = llmClient.chat(
+                LlmRequest.json(LlmScenes.RESUME_OPTIMIZE, messages, "resume:" + resumeId)).content();
         return new OptimizeResp(parseSuggestions(raw));
     }
 
@@ -91,7 +99,9 @@ public class ResumeAiService {
         List<ChatMessage> messages = List.of(
                 ChatMessage.system(SCORE_SYSTEM),
                 ChatMessage.user("【简历内容】\n" + text));
-        String raw = llmClient.chat(LlmRequest.json(LlmScenes.RESUME_SCORE, messages)).content();
+        String raw = llmClient.chat(
+                LlmRequest.json(LlmScenes.RESUME_SCORE, messages, "resume:" + resumeId,
+                        LlmSchemas.json(ScoreResp.class))).content();
         return parseScore(raw);
     }
 
@@ -115,9 +125,40 @@ public class ResumeAiService {
 
     private ScoreResp parseScore(String raw) {
         ScoreResp resp = LlmJsonUtil.parse(raw, ScoreResp.class);
-        return new ScoreResp(resp.total(),
-                resp.dimensions() == null ? List.of() : resp.dimensions(),
+        List<DimensionDTO> dimensions = resp.dimensions() == null ? List.of() : resp.dimensions();
+        // schema 只是"告诉模型长什么样"，模型仍可能少字段/越界；这里是最终兜底。
+        // 判为可重试异常，交给 LLM 客户端做一次退避重试，而不是把残缺结果返回给前端。
+        if (resp.total() == null || resp.total() < 0 || resp.total() > 100) {
+            throw new LlmException("评分结果越界：total=" + resp.total(), null, true);
+        }
+        if (dimensions.size() < 3) {
+            throw new LlmException("评分维度不足：仅 " + dimensions.size() + " 个", null, true);
+        }
+        for (DimensionDTO dimension : dimensions) {
+            if (dimension.name() == null || dimension.name().isBlank()
+                    || dimension.score() == null || dimension.score() < 0 || dimension.score() > 100) {
+                throw new LlmException("评分维度不合法：" + dimension, null, true);
+            }
+        }
+        return new ScoreResp(resp.total(), dimensions,
                 resp.problems() == null ? List.of() : resp.problems(),
                 resp.suggestions() == null ? List.of() : resp.suggestions());
+    }
+
+    /** 解析结果至少要有姓名/摘要/工作/项目之一，否则等于把空简历落库。 */
+    private void requireParsed(ParseResult parsed) {
+        boolean hasContent = hasText(parsed.name()) || hasText(parsed.summary())
+                || hasItems(parsed.works()) || hasItems(parsed.projects()) || hasItems(parsed.educations());
+        if (!hasContent) {
+            throw new LlmException("解析结果为空：模型未抽取到任何有效字段", null, true);
+        }
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private static boolean hasItems(List<?> items) {
+        return items != null && !items.isEmpty();
     }
 }

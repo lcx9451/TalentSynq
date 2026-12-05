@@ -45,15 +45,16 @@ public class HrApplicationController {
         return R.ok(applicationService.uploadResumes(positionId, files));
     }
 
-    @Operation(summary = "筛选池分页（verdict/status/source 过滤，含简历摘要与过滤结论）")
+    @Operation(summary = "筛选池分页（verdict/status/source 过滤，org 为机构名前缀：公司/学校/项目名，含简历摘要与过滤结论）")
     @GetMapping("/applications")
     public R<PageResult<ApplicationListVO>> page(@PathVariable Long positionId,
                                                  @RequestParam(defaultValue = "1") long pageNum,
                                                  @RequestParam(defaultValue = "10") long pageSize,
                                                  @RequestParam(required = false) String verdict,
                                                  @RequestParam(required = false) String status,
-                                                 @RequestParam(required = false) String source) {
-        return R.ok(applicationService.poolPage(positionId, pageNum, pageSize, verdict, status, source));
+                                                 @RequestParam(required = false) String source,
+                                                 @RequestParam(required = false) String org) {
+        return R.ok(applicationService.poolPage(positionId, pageNum, pageSize, verdict, status, source, org));
     }
 
     @Operation(summary = "投递详情（含完整结构化简历）")
@@ -65,15 +66,21 @@ public class HrApplicationController {
     @Operation(summary = "单份 AI 评语（同步返回评语文本并落库）")
     @PostMapping("/applications/{applicationId}/ai-comment")
     public R<AiCommentResp> aiComment(@PathVariable Long positionId, @PathVariable Long applicationId) {
-        aiQuotaService.checkAndIncr(SecurityUtils.currentRole(), SecurityUtils.currentId());
-        return R.ok(applicationService.aiComment(positionId, applicationId));
+        aiQuotaService.check(SecurityUtils.currentRole(), SecurityUtils.currentId());
+        AiCommentResp resp = applicationService.aiComment(positionId, applicationId);
+        aiQuotaService.incr(SecurityUtils.currentRole(), SecurityUtils.currentId());
+        return R.ok(resp);
     }
 
     @Operation(summary = "批量 AI 评语（body: {applicationIds[]}，返回 taskId 轮询）")
     @PostMapping("/applications/ai-comment-batch")
     public R<Long> aiCommentBatch(@PathVariable Long positionId, @RequestBody AiCommentBatchReq req) {
-        aiQuotaService.checkAndIncr(SecurityUtils.currentRole(), SecurityUtils.currentId());
-        return R.ok(applicationService.aiCommentBatch(positionId, req == null ? null : req.applicationIds()));
+        aiQuotaService.check(SecurityUtils.currentRole(), SecurityUtils.currentId());
+        Long taskId = applicationService.aiCommentBatch(positionId, req == null ? null : req.applicationIds());
+        // 批量任务受理即按条数计费：异步线程没有登录态，无法逐条扣
+        int batchSize = req == null || req.applicationIds() == null ? 1 : Math.max(1, req.applicationIds().size());
+        aiQuotaService.incrBy(SecurityUtils.currentRole(), SecurityUtils.currentId(), batchSize);
+        return R.ok(taskId);
     }
 
     @Operation(summary = "HR 决策（status: PASS/REJECT/INTERVIEW + hrRemark）")

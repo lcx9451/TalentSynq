@@ -42,6 +42,9 @@ public class JobApplication {
     /** 硬过滤明细 JSON（FilterResult） */
     private String filterResult;
 
+    /** 硬过滤结论 PASS/REVIEW/OUT：filter_result 的冗余列，用于索引过滤与分页 */
+    private String verdict;
+
     /** AI 简历评语 */
     private String aiComment;
 

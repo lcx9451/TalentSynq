@@ -16,6 +16,8 @@ export const addSkill = (id: number | string, data: { name: string; level?: stri
 export const saveSkills = (id: number | string, skills: { name: string; level?: string }[]) => http.put(base + '/' + id + '/skills', skills)
 export const deleteSkill = (id: number | string, skillId: number) => http.delete(base + '/' + id + '/skills/' + skillId)
 export const uploadResume = (formData: FormData) => http.post(base + '/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
+/** 解析失败/中断后复用已上传原件重跑，返回新的 taskId */
+export const reparseResume = (id: number | string) => http.post(base + '/' + id + '/reparse')
 export const optimizeResume = (id: number | string, data: any = {}) => http.post(base + '/' + id + '/optimize', data)
 export const applySuggestion = (id: number | string, data: { module: string; original?: string; optimized: string }) => http.post(base + '/' + id + '/apply-suggestion', data)
 export const listSnapshots = (id: number | string) => http.get(base + '/' + id + '/snapshots')

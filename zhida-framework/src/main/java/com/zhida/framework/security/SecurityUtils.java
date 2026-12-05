@@ -22,6 +22,15 @@ public final class SecurityUtils {
         return current().getId();
     }
 
+    /** 当前登录用户，未登录返回 null（异步线程、系统内部调用用）。 */
+    public static LoginUser currentOrNull() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof LoginUser user) {
+            return user;
+        }
+        return null;
+    }
+
     public static String currentRole() {
         return current().getRole();
     }

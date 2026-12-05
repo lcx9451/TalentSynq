@@ -65,6 +65,7 @@ baseInfo JSON：{name, phone, email, intendedPosition}；item content 结构见 
 | --- | --- | --- | --- |
 | GET / POST | /api/hr/positions | 分页(keyword,status) / 创建（hardRules 为结构化对象：{minEducation, minYears, mustSkills[], plusSkills[]}，与响应一致，非 JSON 字符串） | 分页 / 职位VO |
 | GET / PUT / DELETE | /api/hr/positions/{id} | — | 详情 / 更新 / 删除 |
+| POST | /api/hr/positions/{id}/parse-jd | — | {minEducation, minYears, mustSkills[], plusSkills[], responsibilities[], note}（预览，不落库） |
 | GET | /api/hr/positions/{id}/applications | pageNum, pageSize, verdict, status, source | 分页：{id, source, status, filterResult(对象), aiComment, resumeDigest:{name, intendedPosition, highestDegree, yearsTotal, skills[]}} |
 | POST | /api/hr/positions/{id}/resumes/upload | multipart files[]（pdf/doc/docx） | {taskId, applicationIds[]} |
 | POST | /api/hr/positions/{positionId}/applications/{id}/ai-comment | — | 评语文本 |
@@ -77,10 +78,12 @@ baseInfo JSON：{name, phone, email, intendedPosition}；item content 结构见 
 | 方法 | 路径 | 参数 | 响应 data |
 | --- | --- | --- | --- |
 | GET | /api/candidate/questions/tags | — | 岗位方向数组 |
-| POST | /api/candidate/interviews/sessions | {positionId?, direction?} 至少其一 | {sessionId, seq, question, source}（扁平结构，前端按 firstQuestion 兼容） |
+| POST | /api/candidate/interviews/sessions | {positionId?, direction?, resumeId?} 至少其一；resumeId 非空时开题围绕简历、direction 可省略（取简历目标岗位） | {sessionId, seq, question, source}（扁平结构，前端按 firstQuestion 兼容） |
 | GET | /api/candidate/interviews/sessions | — | 我的会话列表 |
-| GET | /api/candidate/interviews/sessions/{id} | — | {session, qaList, report?} |
+| GET | /api/candidate/interviews/sessions/{id} | — | {session, qaList, report?, resumeTitle?} |
 | POST | /api/candidate/interviews/sessions/{id}/answer | {answerText*, durationSec?} | {feedback, nextQuestion?, finished?} |
+| POST | /api/candidate/interviews/sessions/{id}/answer/stream | {answerText*, durationSec?, seq?} | SSE：`event:delta` 推 `{"text":"…"}` 增量；`event:done` 推与 /answer 相同的响应体；`event:error` 推 `{"message":"…"}` |
+| GET | /api/candidate/interviews/sessions/{id}/qa/{seq}/points | — | 参考答案要点字符串；首次调用才生成并落库，之后直接读库 |
 | POST | /api/candidate/interviews/sessions/{id}/finish | multipart file?(webm/mp4 ≤200MB) | {taskId} |
 | GET | /api/candidate/interviews/sessions/{id}/report | — | 报告（未生成 code=2） |
 | GET | /api/candidate/interviews/sessions/{id}/report/export | — | PDF 流 |

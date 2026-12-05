@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.zhida.common.api.PageResult;
 import com.zhida.common.api.R;
 import com.zhida.common.exception.BizException;
+import com.zhida.framework.audit.Audit;
 import com.zhida.framework.security.SecurityUtils;
 import com.zhida.system.dto.AuthDtos.UpdateUserReq;
 import com.zhida.system.dto.AuthDtos.UserVO;
@@ -56,6 +57,7 @@ public class UserAdminController {
 
     @Operation(summary = "更新用户（状态/角色/资料/重置密码）")
     @PutMapping("/{id}")
+    @Audit(action = "user.update", target = "sys_user")
     public R<Void> update(@PathVariable Long id, @RequestBody UpdateUserReq req) {
         SysUser user = userMapper.selectById(id);
         if (user == null) {
@@ -75,6 +77,7 @@ public class UserAdminController {
 
     @Operation(summary = "删除用户")
     @DeleteMapping("/{id}")
+    @Audit(action = "user.delete", target = "sys_user")
     public R<Void> delete(@PathVariable Long id) {
         if (id.equals(SecurityUtils.currentId())) {
             throw new BizException("不能删除自己");

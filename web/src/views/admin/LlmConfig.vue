@@ -35,7 +35,8 @@
           <el-option v-for="p in providers" :key="p.value" :value="p.value" :label="p.label" />
         </el-select></el-form-item>
         <el-form-item label="Base URL"><el-input v-model="editForm.baseUrl" placeholder="https://api.deepseek.com" /></el-form-item>
-        <el-form-item label="API Key"><el-input v-model="editForm.apiKey" type="password" show-password placeholder="sk-..." /></el-form-item>
+        <el-form-item label="API Key"><el-input v-model="editForm.apiKey" type="password" show-password
+          :placeholder="editForm.maskedKey ? ('留空则不修改，当前：' + editForm.maskedKey) : 'sk-...'" /></el-form-item>
         <el-form-item label="模型名"><el-input v-model="editForm.model" placeholder="deepseek-chat" /></el-form-item>
         <el-form-item label="温度"><el-input-number v-model="editForm.temperature" :min="0" :max="2" :step="0.1" /></el-form-item>
         <el-form-item label="Mock模式"><el-switch v-model="editForm.mockBool" active-text="是" inactive-text="否" /></el-form-item>
@@ -70,9 +71,10 @@ async function load() {
 }
 
 function openEdit(row?: any) {
+  // apiKey 不回填脱敏值：留空即表示"不修改"，避免把 **** 当成真实 Key 存回去
   Object.assign(editForm, row
-    ? { ...row, mockBool: row.mock === 1 }
-    : { id: null, provider: 'deepseek', baseUrl: 'https://api.deepseek.com', apiKey: '', model: 'deepseek-chat', temperature: 0.7, mockBool: true })
+    ? { ...row, apiKey: '', maskedKey: row.apiKey || '', mockBool: row.mock === 1 }
+    : { id: null, provider: 'deepseek', baseUrl: 'https://api.deepseek.com', apiKey: '', maskedKey: '', model: 'deepseek-chat', temperature: 0.7, mockBool: true })
   editVisible.value = true
 }
 

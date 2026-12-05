@@ -1,5 +1,5 @@
 <template>
-  <div v-loading="loading">
+  <div>
     <div class="page-header"><div><div class="ph-title">我的简历</div><div class="ph-desc">管理你的求职简历，支持 AI 优化与一键导出</div></div></div>
     <div class="toolbar">
       <el-button type="primary" @click="createVisible = true"><el-icon><Plus /></el-icon>&nbsp;新建简历</el-button>
@@ -7,6 +7,28 @@
         <el-button plain><el-icon><Upload /></el-icon>&nbsp;上传简历解析（PDF/Word）</el-button>
       </el-upload>
     </div>
+
+    <!-- 首次加载用骨架屏：比一个转圈更能说明"马上要出的是什么" -->
+    <el-row v-if="loading && !rows.length" :gutter="16">
+      <el-col :span="8" v-for="n in 3" :key="n" style="margin-bottom:16px">
+        <el-card shadow="never">
+          <el-skeleton animated>
+            <template #template>
+              <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">
+                <el-skeleton-item variant="rect" style="width:42px;height:42px;border-radius:10px" />
+                <div style="flex:1">
+                  <el-skeleton-item variant="h3" style="width:70%;margin-bottom:6px" />
+                  <el-skeleton-item variant="text" style="width:45%" />
+                </div>
+              </div>
+              <el-skeleton-item variant="button" style="width:28%;margin-right:8px" />
+              <el-skeleton-item variant="button" style="width:28%" />
+            </template>
+          </el-skeleton>
+        </el-card>
+      </el-col>
+    </el-row>
+
     <div v-if="!rows.length && !loading" class="empty-guide">
       <el-empty description="还没有简历，两步开启求职之旅">
         <div class="empty-actions">
@@ -26,10 +48,12 @@
               <h3>{{ r.title }}</h3>
               <p>更新于 {{ r.updateTime || '-' }}</p>
             </div>
+            <el-tag v-if="parseFailed(r)" size="small" type="danger" effect="light" round>解析未完成</el-tag>
           </div>
           <div class="rops">
             <el-button size="small" type="primary" plain @click="$router.push('/candidate/resumes/' + r.id + '/editor')">编辑</el-button>
             <el-button size="small" type="primary" plain class="ai-btn" @click="$router.push('/candidate/resumes/' + r.id + '/ai')">AI助手</el-button>
+            <el-button v-if="parseFailed(r)" size="small" type="warning" plain :loading="retrying === r.id" @click="retry(r)">重新解析</el-button>
             <el-button size="small" plain @click="exportPdf(r)">导出PDF</el-button>
             <el-button size="small" type="danger" link @click="remove(r)">删除</el-button>
           </div>
@@ -56,8 +80,8 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
-import { listMyResumes, createResume, deleteResume, uploadResume, downloadResumePdf } from '@/api/resume'
-import { pollTask } from '@/api/common'
+import { listMyResumes, createResume, deleteResume, uploadResume, downloadResumePdf, reparseResume } from '@/api/resume'
+import { pollTask, taskIdOf } from '@/api/common'
 
 const router = useRouter()
 const rows = ref<any[]>([])
@@ -65,6 +89,12 @@ const loading = ref(false)
 const createVisible = ref(false)
 const newTitle = ref('')
 const parsingVisible = ref(false)
+const retrying = ref<number | null>(null)
+
+/** 有原件但没解析成功 = 可重试。手工新建的简历没有原件，不该出现这个按钮。 */
+function parseFailed(r: any) {
+  return !!r.fileObjectKey && r.status !== 'COMPLETED'
+}
 
 async function load() {
   loading.value = true
@@ -90,11 +120,35 @@ async function onFile(file: any) {
   const resp: any = await uploadResume(fd)
   parsingVisible.value = true
   try {
-    await pollTask(resp.taskId)
+    const tid = taskIdOf(resp)
+    if (tid == null) throw new Error('后端未返回任务 id')
+    await pollTask(tid)
     ElNotification.success({ title: '解析完成', message: '可点击编辑查看与完善' })
-  } catch { /* 失败信息已由拦截器弹出 */ }
+  } catch (e: any) {
+    // 解析失败不是"静默结束"：告诉用户原因，并指出下一步能点哪里
+    ElNotification.error({ title: '解析失败', message: (e?.message || '未知原因') + '，可点列表里的「重新解析」重试' })
+  }
   parsingVisible.value = false
   load()
+}
+
+/** 复用已上传原件重跑解析：不用让用户再找一遍文件 */
+async function retry(r: any) {
+  retrying.value = r.id
+  parsingVisible.value = true
+  try {
+    const resp: any = await reparseResume(r.id)
+    const tid = taskIdOf(resp)
+    if (tid == null) throw new Error('后端未返回任务 id')
+    await pollTask(tid)
+    ElNotification.success({ title: '重新解析完成', message: '内容已刷新' })
+  } catch (e: any) {
+    ElNotification.error({ title: '仍然失败', message: (e?.message || '未知原因') })
+  } finally {
+    parsingVisible.value = false
+    retrying.value = null
+    load()
+  }
 }
 
 async function exportPdf(r: any) {

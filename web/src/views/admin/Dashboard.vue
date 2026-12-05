@@ -18,6 +18,10 @@
       <el-col :span="12"><el-card><div ref="trendRef" style="height:340px" /></el-card></el-col>
       <el-col :span="12"><el-card><div ref="pieRef" style="height:340px" /></el-card></el-col>
     </el-row>
+    <el-row :gutter="16" style="margin-top:16px">
+      <el-col :span="12"><el-card><div ref="dimsRef" style="height:320px" /></el-card></el-col>
+      <el-col :span="12"><el-card><div ref="degreeRef" style="height:320px" /></el-card></el-col>
+    </el-row>
     </div>
   </div>
 </template>
@@ -25,7 +29,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import * as echarts from 'echarts'
-import { statsOverview, statsInterviewTrend, statsApplicationStatus } from '@/api/admin'
+import { statsOverview, statsInterviewTrend, statsApplicationStatus, statsInterviewDims, statsTalentFacets } from '@/api/admin'
 
 const loading = ref(false)
 const overview = ref<any>({})
@@ -41,11 +45,17 @@ const cards = [
 ]
 const trendRef = ref<HTMLDivElement>()
 const pieRef = ref<HTMLDivElement>()
+const dimsRef = ref<HTMLDivElement>()
+const degreeRef = ref<HTMLDivElement>()
 let trendChart: echarts.ECharts | null = null
 let pieChart: echarts.ECharts | null = null
+let dimsChart: echarts.ECharts | null = null
+let degreeChart: echarts.ECharts | null = null
 const statusText: any = { WAIT: '筛选中', PASS: '通过', REJECT: '淘汰', INTERVIEW: '约面' }
 
-function onResize() { trendChart?.resize(); pieChart?.resize() }
+function onResize() {
+  trendChart?.resize(); pieChart?.resize(); dimsChart?.resize(); degreeChart?.resize()
+}
 
 onMounted(async () => {
   loading.value = true
@@ -75,10 +85,47 @@ onMounted(async () => {
         }]
       })
     }
+    // 各维度平均分：数据来自 interview_report_dim（dims JSON 已拆成行）
+    const dims: any[] = (await statsInterviewDims()) || []
+    if (dimsRef.value) {
+      dimsChart = echarts.init(dimsRef.value)
+      dimsChart.setOption({
+        title: { text: '面试各维度平均分', left: 'center', textStyle: { fontSize: 14 } },
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        grid: { left: 40, right: 20, top: 60, bottom: 30 },
+        xAxis: { type: 'category', data: dims.map(r => r.name) },
+        yAxis: { type: 'value', max: 100 },
+        series: [{
+          type: 'bar', barWidth: 42,
+          data: dims.map(r => r.avgScore),
+          label: { show: true, position: 'top', formatter: '{c}' },
+          itemStyle: { color: '#7c3aed', borderRadius: [6, 6, 0, 0] }
+        }]
+      })
+    }
+
+    // 学历分布：数据来自 resume_item.degree 生成列
+    const facets: any = (await statsTalentFacets()) || {}
+    const degrees: any[] = facets.degrees || []
+    if (degreeRef.value) {
+      degreeChart = echarts.init(degreeRef.value)
+      degreeChart.setOption({
+        title: { text: '候选人学历分布', left: 'center', textStyle: { fontSize: 14 } },
+        tooltip: { trigger: 'item' },
+        legend: { bottom: 0 },
+        series: [{
+          type: 'pie', radius: ['35%', '62%'],
+          data: degrees.map(r => ({ name: r.name, value: r.cnt }))
+        }]
+      })
+    }
     window.addEventListener('resize', onResize)
   } finally { loading.value = false }
 })
-onUnmounted(() => { window.removeEventListener('resize', onResize); trendChart?.dispose(); pieChart?.dispose() })
+onUnmounted(() => {
+  window.removeEventListener('resize', onResize)
+  trendChart?.dispose(); pieChart?.dispose(); dimsChart?.dispose(); degreeChart?.dispose()
+})
 </script>
 
 <style scoped>

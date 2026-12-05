@@ -33,7 +33,15 @@
         <el-form-item label="部门"><el-input v-model="editForm.dept" /></el-form-item>
         <el-form-item label="薪资范围"><el-input v-model="editForm.salaryRange" placeholder="如 20k-35k" /></el-form-item>
         <el-form-item label="工作地点"><el-input v-model="editForm.location" /></el-form-item>
-        <el-form-item label="职位描述(JD)"><el-input v-model="editForm.jdDesc" type="textarea" :rows="5" /></el-form-item>
+        <el-form-item label="职位描述(JD)">
+          <div style="width:100%">
+            <el-input v-model="editForm.jdDesc" type="textarea" :rows="5" />
+            <div style="margin-top:6px;display:flex;align-items:center;gap:8px">
+              <el-button size="small" :loading="parsing" :disabled="!editForm.id" @click="aiParseJd">AI 解析 JD</el-button>
+              <span class="tip">{{ editForm.id ? '抽取学历 / 年限 / 技能，填入下方硬性条件（可手改）' : '先保存职位，再解析' }}</span>
+            </div>
+          </div>
+        </el-form-item>
         <el-divider content-position="left">硬性筛选条件</el-divider>
         <el-form-item label="最低学历">
           <el-select v-model="rules.minEducation" style="width:160px">
@@ -60,7 +68,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listMyPositions, savePosition, updatePosition, deletePosition } from '@/api/job'
+import { listMyPositions, savePosition, updatePosition, deletePosition, parseJd } from '@/api/job'
 
 const rows = ref<any[]>([])
 const total = ref(0)
@@ -71,6 +79,20 @@ const editForm = reactive<any>({})
 const rules = reactive<any>({ minEducation: '不限', minYears: 0, mustSkills: [] as string[], plusSkills: [] as string[] })
 const mustInput = ref('')
 const plusInput = ref('')
+const parsing = ref(false)
+
+async function aiParseJd() {
+  if (!editForm.id) return
+  parsing.value = true
+  try {
+    const r: any = await parseJd(editForm.id)
+    rules.minEducation = r.minEducation || '不限'
+    rules.minYears = r.minYears ?? 0
+    rules.mustSkills = r.mustSkills || []
+    rules.plusSkills = r.plusSkills || []
+    ElMessage.success(r.note ? ('已按 JD 填入：' + r.note) : '已填入筛选条件，请确认后保存')
+  } finally { parsing.value = false }
+}
 
 const addTag = (arr: string[], v: string) => { if (v.trim() && !arr.includes(v.trim())) arr.push(v.trim()) }
 
@@ -132,4 +154,6 @@ onMounted(load)
 <style scoped>
 .toolbar { display: flex; justify-content: flex-end; margin-bottom: 14px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tip { font-size:12px; color:#94a3b8; }
 </style>
+

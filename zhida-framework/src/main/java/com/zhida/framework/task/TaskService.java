@@ -50,8 +50,18 @@ public class TaskService {
         update(taskId, FAILED, null, error);
     }
 
-    public SysTask get(Long taskId) {
-        SysTask task = taskMapper.selectById(taskId);
+    /** 同类同业务对象还有几个任务在排队/执行中——用于挡住重复提交（重试入口最容易撞上的就是它）。 */
+    public long countActive(String type, Long bizId) {
+        if (bizId == null) {
+            return 0;
+        }
+        return taskMapper.selectCount(Wrappers.<SysTask>lambdaQuery()
+                .eq(SysTask::getType, type)
+                .eq(SysTask::getBizId, bizId)
+                .in(SysTask::getStatus, PENDING, RUNNING));
+    }
+
+    public SysTask get(Long taskId) {        SysTask task = taskMapper.selectById(taskId);
         if (task == null) {
             throw new BizException("任务不存在");
         }

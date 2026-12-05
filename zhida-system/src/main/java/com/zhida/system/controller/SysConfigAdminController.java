@@ -2,6 +2,7 @@ package com.zhida.system.controller;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.zhida.common.api.R;
+import com.zhida.framework.audit.Audit;
 import com.zhida.framework.config.entity.SysConfig;
 import com.zhida.framework.config.mapper.SysConfigMapper;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,6 +36,7 @@ public class SysConfigAdminController {
 
     @Operation(summary = "批量保存（body: {key: value, ...}，仅更新已知键）")
     @PutMapping
+    @Audit(action = "settings.save", target = "sys_config")
     @Transactional
     public R<Void> save(@RequestBody Map<String, String> settings) {
         for (var e : settings.entrySet()) {

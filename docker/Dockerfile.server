@@ -22,6 +22,11 @@ RUN mvn -B -q -DskipTests package
 # 运行阶段
 FROM eclipse-temurin:21-jre
 WORKDIR /app
+# PDF 导出（简历/面试报告）依赖系统中文字体；JRE 镜像默认不带，缺字体会渲染成方块
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fontconfig fonts-noto-cjk \
+    && fc-cache -f \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=build /build/zhida-server/target/zhida-server-*.jar app.jar
 ENV TZ=Asia/Shanghai JAVA_OPTS=""
 EXPOSE 8080

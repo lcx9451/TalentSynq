@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zhida.common.exception.BizException;
+import com.zhida.framework.text.PiiMasker;
 import com.zhida.resume.dto.ResumeDtos.BaseInfo;
 import com.zhida.resume.dto.ResumeDtos.DetailVO;
 import com.zhida.resume.dto.ResumeDtos.EducationItem;
@@ -186,7 +187,8 @@ public class ResumeAssembler {
                     .orElse(""));
             sb.append('\n');
         }
-        return sb.toString();
+        // 该文本只用于拼 LLM 提示词：外发前统一脱敏手机号/邮箱/身份证号（保形打码）
+        return PiiMasker.mask(sb.toString());
     }
 
     /** 解析结果 → 结构化视图（Mock 样例对齐）。 */

@@ -10,6 +10,7 @@ export const getPosition = (id: number | string) => http.get('/hr/positions/' + 
 export const savePosition = (data: any) => http.post('/hr/positions', data)
 export const updatePosition = (id: number | string, data: any) => http.put('/hr/positions/' + id, data)
 export const deletePosition = (id: number | string) => http.delete('/hr/positions/' + id)
+export const parseJd = (id: number | string) => http.post('/hr/positions/' + id + '/parse-jd')
 export const listPositionApplications = (positionId: number | string, params: any) => http.get('/hr/positions/' + positionId + '/applications', { params })
 export const uploadResumes = (positionId: number | string, formData: FormData) => http.post('/hr/positions/' + positionId + '/resumes/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
 // 后端 HR 申请端点嵌套在职位路径下

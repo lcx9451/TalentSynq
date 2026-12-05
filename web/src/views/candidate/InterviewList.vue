@@ -48,8 +48,14 @@
 
     <el-dialog v-model="createVisible" title="开始新面试" width="460px">
       <el-form label-position="top">
+        <el-form-item label="关联简历（推荐）">
+          <el-select v-model="resumeId" placeholder="不关联简历，按方向出通用题" clearable style="width:100%">
+            <el-option v-for="r in myResumes" :key="r.id" :value="r.id" :label="r.title" />
+          </el-select>
+          <div class="form-tip">选定简历后，AI 会围绕你简历里的项目和技能提问，而不是问通用八股</div>
+        </el-form-item>
         <el-form-item label="面试方向">
-          <el-select v-model="direction" placeholder="选择岗位方向" style="width:100%">
+          <el-select v-model="direction" placeholder="选择岗位方向（选了简历可留空）" style="width:100%" clearable>
             <el-option v-for="t in tags" :key="t" :value="t" :label="t" />
           </el-select>
         </el-form-item>
@@ -74,6 +80,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listSessions, createSession, questionTags } from '@/api/interview'
+import { listMyResumes } from '@/api/resume'
 import { listJobs } from '@/api/job'
 
 const router = useRouter()
@@ -84,6 +91,8 @@ const creating = ref(false)
 const tags = ref<string[]>([])
 const direction = ref('')
 const positionId = ref<number | null>(null)
+const resumeId = ref<number | null>(null)
+const myResumes = ref<any[]>([])
 const myJobs = ref<any[]>([])
 
 function go(r: any) {
@@ -100,11 +109,14 @@ async function load() {
 }
 
 async function create() {
-  if (!positionId.value && !direction.value) return ElMessage.warning('请选择面试方向或关联职位')
+  if (!resumeId.value && !positionId.value && !direction.value) {
+    return ElMessage.warning('请选择简历、面试方向或关联职位（至少一项）')
+  }
   creating.value = true
   try {
     const data: any = { direction: direction.value || undefined }
     if (positionId.value) data.positionId = positionId.value
+    if (resumeId.value) data.resumeId = resumeId.value
     const resp: any = await createSession(data)
     router.push('/candidate/interviews/' + resp.sessionId + '/room')
   } finally { creating.value = false }
@@ -114,6 +126,7 @@ onMounted(async () => {
   load()
   try { tags.value = (await questionTags()) || [] } catch {}
   try { myJobs.value = ((await listJobs({ pageNum: 1, pageSize: 50 }))?.records) || [] } catch {}
+  try { myResumes.value = (await listMyResumes()) || [] } catch {}
 })
 </script>
 
@@ -143,4 +156,5 @@ onMounted(async () => {
 .go-link { color: var(--zhida-primary); font-size: 13px; font-weight: 500; }
 .go-link.sub { color: var(--zhida-text-2); font-weight: 400; cursor: pointer; }
 .go-link.sub:hover { color: var(--zhida-primary); }
+.form-tip { color: var(--zhida-text-3); font-size: 12px; line-height: 1.6; margin-top: 4px; }
 </style>

@@ -29,15 +29,24 @@ public final class InterviewDtos {
     }
 
     /** 创建会话请求：positionId / direction 至少一个。 */
-    public record CreateSessionReq(Long positionId, String direction) {
+    /**
+     * 创建会话请求。
+     *
+     * @param positionId 关联职位（可空）
+     * @param direction  面试方向（可空，与 positionId 至少一个）
+     * @param resumeId   绑定的简历（可空）；非空时开题跳过通用题库、直接围绕这份简历提问
+     */
+    public record CreateSessionReq(Long positionId, String direction, Long resumeId) {
     }
 
     /** 创建会话响应：会话id + 第一题。 */
     public record CreateSessionResp(Long sessionId, Integer seq, String question, String source) {
     }
 
-    /** 答题请求。 */
-    public record AnswerReq(@NotBlank(message = "回答内容不能为空") String answerText, Integer durationSec) {
+    /** 答题请求。seq 为客户端当前题号（可选，传了就能挡住重复提交）。 */
+    public record AnswerReq(@NotBlank(message = "回答内容不能为空") String answerText,
+                            Integer durationSec,
+                            Integer seq) {
     }
 
     /** 会话列表行。 */
@@ -85,7 +94,7 @@ public final class InterviewDtos {
     }
 
     /** 报告详情响应。 */
-    public record ReportDetailResp(InterviewSession session, List<QaVO> qas, ReportVO report) {
+    public record ReportDetailResp(InterviewSession session, List<QaVO> qas, ReportVO report, String resumeTitle) {
     }
 
     /** 会话详情 QA 行。 */

@@ -7,11 +7,10 @@ spring:
   data:
     redis:
       host: ${REDIS_HOST:redis}
-  rabbitmq:
-    host: ${RABBITMQ_HOST:rabbitmq}
-    username: ${RABBITMQ_USER:zhida}
-    password: ${RABBITMQ_PASS:zhida123456}
 zhida:
+  crypto:
+    # 敏感字段（llm_config.api_key）落库加密密钥；轮换后旧密文不可解，需重新录入
+    key: ${ZHIDA_CRYPTO_KEY:}
   storage:
     type: ${STORAGE_TYPE:minio}
   minio:

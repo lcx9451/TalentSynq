@@ -44,6 +44,7 @@ public class InterviewReportAsyncService {
 
     private final InterviewSessionMapper sessionMapper;
     private final InterviewQaMapper qaMapper;
+    private final ReportDimWriter dimWriter;
     private final InterviewReportMapper reportMapper;
     private final LlmClient llmClient;
     private final TaskService taskService;
@@ -72,7 +73,8 @@ public class InterviewReportAsyncService {
                     %s
                     """.formatted(transcript.toString());
             LlmResponse resp = llmClient.chat(LlmRequest.json(LlmScenes.INTERVIEW_REPORT,
-                    List.of(ChatMessage.system(REPORT_SYSTEM_PROMPT), ChatMessage.user(userPrompt))));
+                    List.of(ChatMessage.system(REPORT_SYSTEM_PROMPT), ChatMessage.user(userPrompt)),
+                    "session:" + sessionId));
             ReportModel model = ReportJsonParser.parse(resp.content());
 
             InterviewReport report = reportMapper.selectOne(Wrappers.<InterviewReport>lambdaQuery()
@@ -93,6 +95,8 @@ public class InterviewReportAsyncService {
             } else {
                 reportMapper.updateById(report);
             }
+            // 维度分同步落成行：报告与统计口径在同一次生成里就位，不留给后续补录
+            dimWriter.replaceFor(report.getId(), report.getDims());
             taskService.done(taskId, "报告已生成 reportId=" + report.getId());
         } catch (Exception e) {
             log.error("生成面试报告失败 sessionId={}", sessionId, e);

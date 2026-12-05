@@ -20,6 +20,9 @@ public class InterviewSession {
     /** 关联职位（可空=通用方向） */
     private Long positionId;
 
+    /** 绑定的简历（可空=按方向追问；非空时开题与追问都围绕这份简历） */
+    private Long resumeId;
+
     /** 岗位方向 */
     private String direction;
 

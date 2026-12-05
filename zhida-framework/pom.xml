@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <parent>
     <groupId>com.zhida</groupId>
@@ -32,9 +32,29 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-data-redis</artifactId>
     </dependency>
+    <!-- @Audit 切面（Spring Boot 自动装配 AOP 的条件就是 classpath 上有 AspectJ）；版本由根 pom 统一管理 -->
     <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-amqp</artifactId>
+      <groupId>org.aspectj</groupId>
+      <artifactId>aspectjweaver</artifactId>
+    </dependency>
+    <!-- 业务指标（BusinessMetrics）：只依赖 micrometer API，版本由 Spring Boot BOM 管理；
+         actuator 的端点能力在 zhida-server 侧引入，避免 framework 打包时带上整个 actuator -->
+    <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-core</artifactId>
+    </dependency>
+    <!-- Spring AI 技术栈：通义千问走 Spring AI Alibaba 的 DashScope 原生客户端，
+         DeepSeek/智谱/Kimi 等 OpenAI 兼容厂商走 Spring AI 的 OpenAI 客户端。
+         由 zhida.llm.engine=spring-ai 开关启用；默认仍是自研 HTTP 传输，切回只改一行配置。 -->
+    <dependency>
+      <groupId>com.alibaba.cloud.ai</groupId>
+      <artifactId>spring-ai-alibaba-core</artifactId>
+      <version>${spring-ai-alibaba.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.ai</groupId>
+      <artifactId>spring-ai-openai</artifactId>
+      <version>${spring-ai.version}</version>
     </dependency>
     <dependency>
       <groupId>com.baomidou</groupId>
@@ -83,6 +103,11 @@
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
       <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 </project>

@@ -31,7 +31,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { getSession } from '@/api/interview'
+import { getSession, downloadReport } from '@/api/interview'
 import { pollTask } from '@/api/common'
 
 const route = useRoute()
@@ -68,7 +68,7 @@ onMounted(async () => {
   try {
     const taskId = route.query.taskId
     if (taskId) {
-      try { await pollTask(taskId, 2000) } catch {}
+      try { await pollTask(String(taskId), 2000) } catch {}
     }
     await load()
     if (!report.value) pollReport()

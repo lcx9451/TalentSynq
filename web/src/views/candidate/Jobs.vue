@@ -68,6 +68,8 @@ async function openApply(j: any) {
 }
 
 async function doApply() {
+  // 没选简历时后端也会校验，但前端先拦一下，避免一次无效请求
+  if (pickedResumeId.value == null) return ElMessage.warning('请选择要投递的简历')
   await applyJob(curJob.value.id, { resumeId: pickedResumeId.value })
   ElMessage.success('已投递，可在「我的投递」查看进展')
   applyVisible.value = false

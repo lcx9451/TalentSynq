@@ -2,9 +2,11 @@ package com.zhida.job.controller;
 
 import com.zhida.common.api.PageResult;
 import com.zhida.common.api.R;
+import com.zhida.job.dto.JobDtos.JdParseResp;
 import com.zhida.job.dto.JobDtos.PositionCreateReq;
 import com.zhida.job.dto.JobDtos.PositionUpdateReq;
 import com.zhida.job.dto.JobDtos.PositionVO;
+import com.zhida.job.service.JdParseService;
 import com.zhida.job.service.PositionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class HrPositionController {
 
     private final PositionService positionService;
+    private final JdParseService jdParseService;
 
     @Operation(summary = "创建职位")
     @PostMapping
@@ -63,5 +66,11 @@ public class HrPositionController {
     public R<Void> delete(@PathVariable Long id) {
         positionService.delete(id);
         return R.ok();
+    }
+
+    @Operation(summary = "AI 解析 JD（抽硬性筛选规则，仅返回预览不落库）")
+    @PostMapping("/{id}/parse-jd")
+    public R<JdParseResp> parseJd(@PathVariable Long id) {
+        return R.ok(jdParseService.parse(id));
     }
 }

@@ -1,25 +1,27 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore, homeOf } from '@/stores/auth'
 import MainLayout from '@/layout/MainLayout.vue'
-import Login from '@/views/login/Login.vue'
-import Register from '@/views/register/Register.vue'
-import ResumeList from '@/views/candidate/ResumeList.vue'
-import ResumeEditor from '@/views/candidate/ResumeEditor.vue'
-import ResumeAi from '@/views/candidate/ResumeAi.vue'
-import Jobs from '@/views/candidate/Jobs.vue'
-import Applications from '@/views/candidate/Applications.vue'
-import InterviewList from '@/views/candidate/InterviewList.vue'
-import InterviewRoom from '@/views/candidate/InterviewRoom.vue'
-import InterviewReport from '@/views/candidate/InterviewReport.vue'
-import InterviewAnswers from '@/views/candidate/InterviewAnswers.vue'
-import Positions from '@/views/hr/Positions.vue'
-import Pipeline from '@/views/hr/Pipeline.vue'
-import Dashboard from '@/views/admin/Dashboard.vue'
-import Users from '@/views/admin/Users.vue'
-import Questions from '@/views/admin/Questions.vue'
-import LlmConfig from '@/views/admin/LlmConfig.vue'
-import AiLogs from '@/views/admin/AiLogs.vue'
-import Settings from '@/views/admin/Settings.vue'
+
+// 路由级懒加载：按角色/页面拆包，首屏只加载登录与布局，ECharts 等重依赖不再打进主 chunk
+const Login = () => import('@/views/login/Login.vue')
+const Register = () => import('@/views/register/Register.vue')
+const ResumeList = () => import('@/views/candidate/ResumeList.vue')
+const ResumeEditor = () => import('@/views/candidate/ResumeEditor.vue')
+const ResumeAi = () => import('@/views/candidate/ResumeAi.vue')
+const Jobs = () => import('@/views/candidate/Jobs.vue')
+const Applications = () => import('@/views/candidate/Applications.vue')
+const InterviewList = () => import('@/views/candidate/InterviewList.vue')
+const InterviewRoom = () => import('@/views/candidate/InterviewRoom.vue')
+const InterviewReport = () => import('@/views/candidate/InterviewReport.vue')
+const InterviewAnswers = () => import('@/views/candidate/InterviewAnswers.vue')
+const Positions = () => import('@/views/hr/Positions.vue')
+const Pipeline = () => import('@/views/hr/Pipeline.vue')
+const Dashboard = () => import('@/views/admin/Dashboard.vue')
+const Users = () => import('@/views/admin/Users.vue')
+const Questions = () => import('@/views/admin/Questions.vue')
+const LlmConfig = () => import('@/views/admin/LlmConfig.vue')
+const AiLogs = () => import('@/views/admin/AiLogs.vue')
+const Settings = () => import('@/views/admin/Settings.vue')
 
 const router = createRouter({
   history: createWebHistory(),

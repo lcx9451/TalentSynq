@@ -20,6 +20,8 @@ export const testLlmConfig = (id: number) => http.post('/admin/llm-configs/' + i
 export const statsOverview = () => http.get('/admin/stats/overview')
 export const statsInterviewTrend = () => http.get('/admin/stats/interview-trend')
 export const statsApplicationStatus = () => http.get('/admin/stats/application-status')
+export const statsInterviewDims = () => http.get('/admin/stats/interview-dims')
+export const statsTalentFacets = (top = 8) => http.get('/admin/stats/talent-facets', { params: { top } })
 
 // AI 调用日志
 export const listAiLogs = (params: any) => http.get('/admin/ai-logs', { params })

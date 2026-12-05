@@ -32,7 +32,7 @@ public class JobCommentWorker {
                 for (Long applicationId : applicationIds) {
                     try {
                         ApplicationService applicationService = applicationServiceProvider.getObject();
-        var application = applicationService.listByIds(List.of(applicationId));
+                        var application = applicationService.listByIds(List.of(applicationId));
                         if (application.isEmpty()) {
                             fail++;
                             continue;

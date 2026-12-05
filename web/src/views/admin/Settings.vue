@@ -41,6 +41,19 @@
               <el-input-number v-model="form['interview.max_rounds']" :min="1" :max="10" />
               <span class="unit">问 / 场</span>
             </el-form-item>
+            <el-form-item label="上下文窗口">
+              <el-input-number v-model="form['interview.context_rounds']" :min="1" :max="20" />
+              <span class="unit">轮</span>
+              <el-tooltip content="追问时带最近几轮问答原文。实测同一场面试第 5 轮输入 token：窗口 5 = 572，窗口 1 = 304；窗口越小越省，但模型看不到历史会重复提问" placement="top">
+                <el-icon style="margin-left:6px;cursor:help;color:#94a3b8"><QuestionFilled /></el-icon>
+              </el-tooltip>
+            </el-form-item>
+            <el-form-item label="早期轮次摘要">
+              <el-switch v-model="digestEnabled" active-text="压缩" inactive-text="丢弃" />
+              <el-tooltip content="窗口外的轮次压成一段「已考察过的点」清单（≤160 字）随 prompt 带上，既提醒模型别重复问，又比保留原文省 token。关掉则直接丢弃" placement="top">
+                <el-icon style="margin-left:6px;cursor:help;color:#94a3b8"><QuestionFilled /></el-icon>
+              </el-tooltip>
+            </el-form-item>
             <el-form-item label="面试录像">
               <el-switch v-model="videoEnabled" active-text="开启" inactive-text="关闭" />
             </el-form-item>
@@ -83,7 +96,13 @@ const form = reactive<Record<string, any>>({
   'ai.quota.hr': 100,
   'ai.quota.admin': 200,
   'interview.max_rounds': 5,
+  'interview.context_rounds': 5,
+  'interview.context_digest': 1,
   'interview.allow_video': 1
+})
+const digestEnabled = computed({
+  get: () => form['interview.context_digest'] === 1 || form['interview.context_digest'] === '1',
+  set: (v: boolean) => { form['interview.context_digest'] = v ? 1 : 0 }
 })
 const videoEnabled = computed({
   get: () => form['interview.allow_video'] === 1 || form['interview.allow_video'] === '1',

@@ -33,8 +33,7 @@ import java.util.List;
 @Component
 public class ResumePdfExporter {
 
-    /** ttc 内子字体索引：0 = 微软雅黑常规体。 */
-    private static final int TTC_FONT_INDEX = 0;
+    /** ttc 集合内各字面的索引按平台不同：Windows 雅黑常规体 = 0，Noto CJK 的简体中文 = 2。 */
 
     private static final String HTML_TEMPLATE = """
             <!DOCTYPE html>
@@ -196,14 +195,21 @@ body { font-family: 'ResumeFont', sans-serif; font-size: 11pt; color: #2b2b2b; l
                 return true;
             }
         }
-        // 3) Windows ttc 集合字体：TrueTypeCollection 按 index 提取子字体后内嵌
-        for (String path : new String[]{"C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/simsun.ttc"}) {
+        // 3) 系统 ttc 集合字体：按索引取子字体后内嵌
+        //    Windows 雅黑/宋体 index0；Noto CJK 的 ttc 里 SC 通常在第 3 个字面（index=2）；文泉驿仅 1 个
+        for (String[] candidate : new String[][]{
+                {"C:/Windows/Fonts/msyh.ttc", "0"},
+                {"C:/Windows/Fonts/simsun.ttc", "0"},
+                {"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", "2"},
+                {"/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", "0"}}) {
+            String path = candidate[0];
+            int index = Integer.parseInt(candidate[1]);
             File fontFile = new File(path);
             if (fontFile.exists() && fontFile.isFile()) {
-                byte[] data = extractTtcSubFont(fontFile, TTC_FONT_INDEX);
+                byte[] data = extractTtcSubFont(fontFile, index);
                 if (data != null && data.length > 0) {
                     builder.useFont(() -> new ByteArrayInputStream(data), "ResumeFont");
-                    log.info("PDF 导出使用系统 ttc 字体: {} (index={})", path, TTC_FONT_INDEX);
+                    log.info("PDF 导出使用系统 ttc 字体: {} (index={})", path, index);
                     return true;
                 }
             }

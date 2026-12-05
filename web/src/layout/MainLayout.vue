@@ -58,7 +58,9 @@
           </template>
         </el-dropdown>
       </el-header>
-      <el-main class="main"><router-view /></el-main>
+      <el-main class="main">
+        <ErrorBoundary><router-view /></ErrorBoundary>
+      </el-main>
     </el-container>
   </el-container>
 </template>
@@ -66,6 +68,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import ErrorBoundary from '@/components/ErrorBoundary.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()

@@ -25,12 +25,13 @@ public class ResumeParseExecutor {
         try {
             taskService.running(taskId);
             String text = textExtractor.extractText(objectKey, ext);
-            var parsed = aiService.parse(text);
+            var parsed = aiService.parse(text, "resume:" + resumeId);
             resumeService.saveParsedResume(resumeId, parsed);
             taskService.done(taskId, "解析完成");
             log.info("简历解析完成: resumeId={} taskId={}", resumeId, taskId);
         } catch (Exception e) {
             log.error("简历解析失败: resumeId={} taskId={}", resumeId, taskId, e);
+            resumeService.markParseFailed(resumeId);
             taskService.failed(taskId, e.getMessage() == null ? "解析失败" : e.getMessage());
         }
     }

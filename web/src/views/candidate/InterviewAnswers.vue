@@ -47,6 +47,15 @@
         <div class="qa-block-head"><span class="dot ref-dot"></span>标准答案要点</div>
         <p class="qa-text ref-text">{{ qa.answerPoints }}</p>
       </div>
+      <div class="qa-block ref" v-else>
+        <div class="qa-block-head">
+          <span class="dot ref-dot"></span>标准答案要点
+          <el-button
+            size="small" text type="primary" :loading="pointsLoading[qa.seq]"
+            @click="loadPoints(qa)">AI 生成要点</el-button>
+        </div>
+        <p class="qa-text empty">（按需生成：只有点开才调模型，正常答题过程不消耗这部分 token）</p>
+      </div>
     </div>
 
     <div class="foot-actions" v-if="qas.length">
@@ -56,9 +65,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, reactive } from 'vue'
 import { useRoute } from 'vue-router'
-import { getSession } from '@/api/interview'
+import { ElMessage } from 'element-plus'
+import { getSession, getAnswerPoints } from '@/api/interview'
 
 const route = useRoute()
 const id = route.params.id as string
@@ -66,6 +76,20 @@ const loading = ref(true)
 const session = ref<any>(null)
 const qas = ref<any[]>([])
 const report = ref<any>(null)
+const pointsLoading = reactive<Record<number, boolean>>({})
+
+async function loadPoints(qa: any) {
+  pointsLoading[qa.seq] = true
+  try {
+    const res: any = await getAnswerPoints(id, qa.seq)
+    qa.answerPoints = typeof res === 'string' ? res : res?.data
+    if (!qa.answerPoints) ElMessage.warning('暂未生成要点，请稍后重试')
+  } catch (e: any) {
+    ElMessage.error(e?.msg || e?.message || '生成失败')
+  } finally {
+    pointsLoading[qa.seq] = false
+  }
+}
 
 function fmtDur(s: number) {
   if (!s) return '-'

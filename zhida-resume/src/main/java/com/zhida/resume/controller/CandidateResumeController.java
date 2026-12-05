@@ -192,18 +192,34 @@ public class CandidateResumeController {
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public R<UploadResp> upload(@RequestPart("file") MultipartFile file,
                                 @RequestParam(value = "title", required = false) String title) throws Exception {
-        aiQuotaService.checkAndIncr(SecurityUtils.currentRole(), SecurityUtils.currentId());
-        return R.ok(fileService.upload(file, title));
+        aiQuotaService.check(SecurityUtils.currentRole(), SecurityUtils.currentId());
+        UploadResp resp = fileService.upload(file, title);
+        aiQuotaService.incr(SecurityUtils.currentRole(), SecurityUtils.currentId());
+        return R.ok(resp);
+    }
+
+    /**
+     * 重试解析：解析失败或中断后不用重新上传原件，直接按存储里的对象重跑。
+     * 归属、有无原件、是否已有任务在跑，都由 service 统一挡。
+     */
+    @Operation(summary = "重新解析（复用已上传原件），返回新的 taskId 供轮询")
+    @PostMapping("/{id}/reparse")
+    public R<UploadResp> reparse(@PathVariable Long id) {
+        aiQuotaService.check(SecurityUtils.currentRole(), SecurityUtils.currentId());
+        UploadResp resp = fileService.reparse(id);
+        aiQuotaService.incr(SecurityUtils.currentRole(), SecurityUtils.currentId());
+        return R.ok(resp);
     }
 
     // ==================== AI 优化 / 采纳 / 评分 ====================
-
     @Operation(summary = "AI 优化建议（即时返回，不落库）")
     @PostMapping("/{id}/optimize")
     public R<OptimizeResp> optimize(@PathVariable Long id,
                                     @RequestBody(required = false) OptimizeReq req) {
-        aiQuotaService.checkAndIncr(SecurityUtils.currentRole(), SecurityUtils.currentId());
-        return R.ok(aiService.optimize(id, req));
+        aiQuotaService.check(SecurityUtils.currentRole(), SecurityUtils.currentId());
+        OptimizeResp resp = aiService.optimize(id, req);
+        aiQuotaService.incr(SecurityUtils.currentRole(), SecurityUtils.currentId());
+        return R.ok(resp);
     }
 
     @Operation(summary = "采纳优化建议（先自动快照再替换，返回更新后详情）")
@@ -215,8 +231,10 @@ public class CandidateResumeController {
     @Operation(summary = "AI 评分（即时返回）")
     @PostMapping("/{id}/score")
     public R<ScoreResp> score(@PathVariable Long id) {
-        aiQuotaService.checkAndIncr(SecurityUtils.currentRole(), SecurityUtils.currentId());
-        return R.ok(aiService.score(id));
+        aiQuotaService.check(SecurityUtils.currentRole(), SecurityUtils.currentId());
+        ScoreResp resp = aiService.score(id);
+        aiQuotaService.incr(SecurityUtils.currentRole(), SecurityUtils.currentId());
+        return R.ok(resp);
     }
 
     // ==================== PDF 导出 ====================
